@@ -1,10 +1,12 @@
 import { NextResponse } from "next/server";
 import { readJSON, writeJSON } from "@/server/db";
 import { runCopilot } from "@/lib/ai/orchestrator";
+import { checkChatAuth, checkRateLimit, getClientIp } from "@/lib/security/api-auth";
 import type { ChatMessage } from "@/lib/types";
 
 export const runtime = "nodejs";
 const FILENAME = "chat-history.json";
+const MAX_PROMPT_LENGTH = 4000;
 
 export async function GET() {
   const history = readJSON<ChatMessage[]>(FILENAME, []);
@@ -12,10 +14,34 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
+  const auth = checkChatAuth(request);
+  if (!auth.ok) {
+    return NextResponse.json(
+      { error: auth.error, aiUnavailable: true },
+      { status: auth.status ?? 401, headers: auth.headers }
+    );
+  }
+
+  const clientIp = getClientIp(request);
+  const limit = checkRateLimit(`ai-chat:${clientIp}`, 20, 60_000);
+  if (!limit.allowed) {
+    return NextResponse.json(
+      { error: "Rate limit exceeded. Please wait before sending another message.", aiUnavailable: true },
+      { status: 429, headers: { "Retry-After": String(limit.retryAfterSec) } }
+    );
+  }
+
   try {
-    const { prompt } = await request.json();
-    if (!prompt || typeof prompt !== "string") {
+    const body = await request.json().catch(() => null);
+    const prompt = body && typeof body === "object" ? (body as { prompt?: unknown }).prompt : undefined;
+    if (!prompt || typeof prompt !== "string" || !prompt.trim()) {
       return NextResponse.json({ error: "Prompt is required." }, { status: 400 });
+    }
+    if (prompt.length > MAX_PROMPT_LENGTH) {
+      return NextResponse.json(
+        { error: `Prompt exceeds maximum length of ${MAX_PROMPT_LENGTH} characters.` },
+        { status: 400 }
+      );
     }
 
     const result = await runCopilot(prompt);
@@ -41,8 +67,7 @@ export async function POST(request: Request) {
     }
 
     return NextResponse.json(newChat);
-  } catch (error: unknown) {
-    const message = error instanceof Error ? error.message : "Unexpected server error";
-    return NextResponse.json({ error: message, aiUnavailable: true }, { status: 500 });
+  } catch {
+    return NextResponse.json({ error: "Unexpected server error", aiUnavailable: true }, { status: 500 });
   }
 }

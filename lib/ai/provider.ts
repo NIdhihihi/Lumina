@@ -12,6 +12,10 @@ export type CompletionResult =
   | { ok: true; content: string }
   | { ok: false; error: string; code: "MISSING_KEY" | "PROVIDER_ERROR" | "UNSUPPORTED" };
 
+function releaseResponseBody(response: Response): Promise<void> {
+  return response.body ? response.body.cancel().catch(() => {}) : Promise.resolve();
+}
+
 function getProviderConfig() {
   return {
     provider: (process.env.AI_PROVIDER || "anthropic").toLowerCase(),
@@ -51,8 +55,13 @@ async function callAnthropic(
   });
 
   if (!response.ok) {
-    const body = await response.text();
-    return { ok: false, error: `Anthropic API error: ${response.status} ${body.slice(0, 200)}`, code: "PROVIDER_ERROR" };
+    await releaseResponseBody(response);
+    console.error(`Anthropic API error: HTTP ${response.status}`);
+    return {
+      ok: false,
+      error: `Anthropic API request failed (HTTP ${response.status}).`,
+      code: "PROVIDER_ERROR",
+    };
   }
 
   const data = await response.json();
@@ -85,8 +94,13 @@ async function callOpenAI(
   });
 
   if (!response.ok) {
-    const body = await response.text();
-    return { ok: false, error: `OpenAI API error: ${response.status} ${body.slice(0, 200)}`, code: "PROVIDER_ERROR" };
+    await releaseResponseBody(response);
+    console.error(`OpenAI API error: HTTP ${response.status}`);
+    return {
+      ok: false,
+      error: `OpenAI API request failed (HTTP ${response.status}).`,
+      code: "PROVIDER_ERROR",
+    };
   }
 
   const data = await response.json();
@@ -116,6 +130,7 @@ async function callOllama(
     });
 
     if (!response.ok) {
+      await releaseResponseBody(response);
       return {
         ok: false,
         error: "Ollama is not responding. Start Ollama locally or switch AI_PROVIDER to anthropic/openai.",

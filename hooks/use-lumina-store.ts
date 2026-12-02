@@ -237,21 +237,21 @@ export const useLuminaStore = create<LuminaState>((set, get) => ({
   },
 
   clearData: async (target = "all") => {
-    try {
-      await fetch('/api/reset', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ target }),
-      });
-      await Promise.all([
-        get().fetchNotes(),
-        get().fetchExpenses(),
-        get().fetchTasks(),
-        get().fetchTimetable(),
-        get().fetchChatHistory(),
-      ]);
-    } catch (err) {
-      console.error("Clear data error:", err);
+    const res = await fetch('/api/reset', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ target, confirm: 'RESET_LUMINA_DATA' }),
+    });
+    if (!res.ok) {
+      const payload = await res.json().catch(() => ({}));
+      throw new Error(payload?.error || `Reset failed (HTTP ${res.status})`);
     }
+    await Promise.all([
+      get().fetchNotes(),
+      get().fetchExpenses(),
+      get().fetchTasks(),
+      get().fetchTimetable(),
+      get().fetchChatHistory(),
+    ]);
   },
 }));

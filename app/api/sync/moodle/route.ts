@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
 import { readJSON, writeJSON } from "@/server/db";
-import { parseMoodleIcal, SAMPLE_MOODLE_ICAL_FEED } from "@/lib/sync/moodle-ical";
+import { parseMoodleIcal } from "@/lib/sync/moodle-ical";
 import { parseGoogleClassroomItem, SAMPLE_GOOGLE_CLASSROOM_DATA } from "@/lib/sync/google-classroom";
 import { calculateDailyStress } from "@/lib/sync/stress-meter";
+import { fetchSafeText } from "@/lib/security/safe-fetch";
 import type { ScannedDeadline } from "@/lib/sync/scanner";
 import type { Task, Exam, ClassSession } from "@/lib/types";
 
@@ -10,29 +11,41 @@ export const runtime = "nodejs";
 
 export async function POST(request: Request) {
   try {
-    const body = await request.json();
-    const { action, icalText, icalUrl } = body;
+    const body = await request.json().catch(() => null);
+    if (!body || typeof body !== "object") {
+      return NextResponse.json({ success: false, error: "Invalid JSON request body." }, { status: 400 });
+    }
+
+    const { action, icalText, icalUrl } = body as {
+      action?: string;
+      icalText?: string;
+      icalUrl?: string;
+    };
 
     let deadlines: ScannedDeadline[] = [];
+    let isDemoData = false;
 
-    if (action === "sync_moodle_url" || action === "sync_moodle_text") {
-      let content = icalText;
-
-      if (action === "sync_moodle_url" && icalUrl) {
-        try {
-          const res = await fetch(icalUrl, { headers: { "User-Agent": "Lumina-Student-OS/1.0" } });
-          if (res.ok) {
-            content = await res.text();
-          } else {
-            content = SAMPLE_MOODLE_ICAL_FEED;
-          }
-        } catch {
-          content = SAMPLE_MOODLE_ICAL_FEED;
-        }
+    if (action === "sync_moodle_url") {
+      if (!icalUrl || typeof icalUrl !== "string" || !icalUrl.trim()) {
+        return NextResponse.json(
+          { success: false, error: "Please provide a valid HTTPS Moodle calendar URL." },
+          { status: 400 }
+        );
       }
 
-      if (!content || !content.includes("BEGIN:VEVENT")) {
-        content = SAMPLE_MOODLE_ICAL_FEED;
+      let content: string;
+      try {
+        content = await fetchSafeText(icalUrl);
+      } catch (err: unknown) {
+        const message = err instanceof Error ? err.message : "Failed to fetch Moodle feed.";
+        return NextResponse.json({ success: false, error: message }, { status: 400 });
+      }
+
+      if (!content.includes("BEGIN:VEVENT")) {
+        return NextResponse.json(
+          { success: false, error: "The URL did not return a valid iCalendar (.ics) feed containing events." },
+          { status: 422 }
+        );
       }
 
       const moodleEvents = parseMoodleIcal(content);
@@ -46,7 +59,27 @@ export async function POST(request: Request) {
         extractedTitle: evt.title,
         stressScore: evt.urgency === "high" ? 8 : 5,
       }));
+    } else if (action === "sync_moodle_text") {
+      if (!icalText || typeof icalText !== "string" || !icalText.includes("BEGIN:VEVENT")) {
+        return NextResponse.json(
+          { success: false, error: "Please paste valid iCalendar (.ics) content containing BEGIN:VEVENT entries." },
+          { status: 400 }
+        );
+      }
+
+      const moodleEvents = parseMoodleIcal(icalText);
+      deadlines = moodleEvents.map((evt) => ({
+        emailId: evt.id,
+        sender: "moodle_notifications@university.edu",
+        matchedKeywords: [evt.type],
+        urgency: evt.urgency,
+        subjectHint: evt.courseName,
+        detectedDate: evt.dueDate,
+        extractedTitle: evt.title,
+        stressScore: evt.urgency === "high" ? 8 : 5,
+      }));
     } else if (action === "sync_classroom") {
+      isDemoData = true;
       deadlines = SAMPLE_GOOGLE_CLASSROOM_DATA.map((item) => {
         const parsed = parseGoogleClassroomItem(item, item.courseName);
         return {
@@ -56,14 +89,16 @@ export async function POST(request: Request) {
           urgency: parsed.urgency,
           subjectHint: parsed.courseName,
           detectedDate: parsed.dueDate,
-          extractedTitle: `[${parsed.courseName}] ${parsed.title}`,
+          extractedTitle: `[Demo: ${parsed.courseName}] ${parsed.title}`,
           stressScore: parsed.urgency === "high" ? 8 : 5,
         };
       });
+    } else {
+      return NextResponse.json({ success: false, error: "Unsupported sync action." }, { status: 400 });
     }
 
     if (deadlines.length === 0) {
-      return NextResponse.json({ success: false, error: "No deadlines found in feed." }, { status: 400 });
+      return NextResponse.json({ success: false, error: "No deadlines found in feed." }, { status: 422 });
     }
 
     // 1. Update sync.json with new deadlines & recalculate stress meter
@@ -115,12 +150,13 @@ export async function POST(request: Request) {
 
     return NextResponse.json({
       success: true,
+      isDemoData,
       syncedCount: deadlines.length,
       deadlines,
       stressSummary,
       lastSynced: updatedSync.lastSynced,
     });
-  } catch (error: any) {
-    return NextResponse.json({ error: error?.message || "Sync failed" }, { status: 500 });
+  } catch {
+    return NextResponse.json({ success: false, error: "Sync failed due to an unexpected server error." }, { status: 500 });
   }
 }

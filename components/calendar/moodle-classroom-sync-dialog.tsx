@@ -36,11 +36,19 @@ export function MoodleClassroomSyncDialog({
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const handleSyncMoodle = async () => {
+    const trimmedUrl = moodleUrl.trim();
+    const trimmedText = moodleIcalText.trim();
+
+    if (!trimmedUrl && !trimmedText) {
+      toast.error("Enter a Moodle HTTPS URL, paste .ics content, or click 'Load Demo Moodle Feed'.");
+      return;
+    }
+
     setIsSubmitting(true);
     try {
-      const payload = moodleUrl.trim()
-        ? { action: "sync_moodle_url", icalUrl: moodleUrl.trim() }
-        : { action: "sync_moodle_text", icalText: moodleIcalText.trim() || SAMPLE_MOODLE_ICAL_FEED };
+      const payload = trimmedUrl
+        ? { action: "sync_moodle_url", icalUrl: trimmedUrl }
+        : { action: "sync_moodle_text", icalText: trimmedText };
 
       const res = await fetch("/api/sync/moodle", {
         method: "POST",
@@ -49,15 +57,15 @@ export function MoodleClassroomSyncDialog({
       });
 
       const data = await res.json();
-      if (data.success) {
-        toast.success(`Synced ${data.syncedCount} real Moodle deadlines into Stress Heatmap & Kanban!`);
+      if (res.ok && data.success) {
+        toast.success(`Synced ${data.syncedCount} Moodle deadlines into Stress Heatmap & Kanban!`);
         onSyncSuccess();
         onOpenChange(false);
       } else {
         toast.error(data.error || "Moodle sync failed.");
       }
     } catch {
-      toast.error("Failed to connect to Moodle feed.");
+      toast.error("Failed to connect to Moodle sync API.");
     } finally {
       setIsSubmitting(false);
     }
@@ -73,24 +81,25 @@ export function MoodleClassroomSyncDialog({
       });
 
       const data = await res.json();
-      if (data.success) {
-        toast.success(`Imported ${data.syncedCount} Google Classroom assignments into Stress Heatmap & Kanban!`);
+      if (res.ok && data.success) {
+        toast.success(`Imported ${data.syncedCount} demo Google Classroom assignments into Stress Heatmap & Kanban.`);
         onSyncSuccess();
         onOpenChange(false);
       } else {
-        toast.error(data.error || "Classroom sync failed.");
+        toast.error(data.error || "Classroom demo import failed.");
       }
     } catch {
-      toast.error("Failed to sync Classroom.");
+      toast.error("Failed to import demo Classroom data.");
     } finally {
       setIsSubmitting(false);
     }
   };
 
   const handleLoadSampleMoodle = () => {
+    setMoodleUrl("");
     setMoodleIcalText(SAMPLE_MOODLE_ICAL_FEED);
     setShowRawIcal(true);
-    toast.info("Loaded sample engineering Moodle feed (CS301 & EE301 deadlines). Click Sync to import!");
+    toast.info("Loaded DEMO Moodle .ics feed (CS301, CS304, EE301). Click Sync to import.");
   };
 
   return (
@@ -163,7 +172,7 @@ export function MoodleClassroomSyncDialog({
                 className="text-[11px] text-muted-foreground hover:text-foreground flex items-center gap-1"
               >
                 <Sparkles className="w-3 h-3 text-amber-500" />
-                Load Sample Moodle Feed
+                Load Demo Moodle Feed (Sample)
               </button>
             </div>
 
@@ -182,21 +191,21 @@ export function MoodleClassroomSyncDialog({
 
           {/* Google Classroom Tab */}
           <TabsContent value="classroom" className="space-y-3 mt-0">
-            <div className="bg-accent/40 border rounded-lg p-3 space-y-1.5 text-xs">
-              <div className="font-semibold text-primary flex items-center gap-1.5">
-                <BookOpen className="w-3.5 h-3.5 text-blue-500" />
-                Google Classroom Live Coursework:
+            <div className="bg-amber-500/10 border border-amber-500/30 rounded-lg p-3 space-y-1.5 text-xs">
+              <div className="font-semibold text-amber-600 dark:text-amber-400 flex items-center gap-1.5">
+                <AlertCircle className="w-3.5 h-3.5" />
+                Demo Data Preview (OAuth Not Connected)
               </div>
               <p className="text-[11px] text-muted-foreground leading-relaxed">
-                Connect your institutional Google account to fetch coursework due dates from your registered Google Classroom courses.
+                Live Google Classroom OAuth is not configured yet. Clicking below imports sample coursework deadlines for demo testing.
               </p>
             </div>
 
             <div className="p-4 border rounded-lg text-center space-y-2">
               <BookOpen className="w-8 h-8 text-blue-500 mx-auto" />
-              <div className="text-sm font-semibold">Google Classroom Integration</div>
+              <div className="text-sm font-semibold">Demo Classroom Coursework</div>
               <p className="text-xs text-muted-foreground max-w-sm mx-auto">
-                Sync pending assignments and lab manuals directly to your Stress Heatmap.
+                Load sample assignments into your Stress Heatmap &amp; Kanban board.
               </p>
               <Button
                 variant="outline"
@@ -206,7 +215,7 @@ export function MoodleClassroomSyncDialog({
                 className="gap-1.5 text-xs"
               >
                 <Sparkles className="w-3.5 h-3.5 text-amber-500" />
-                Import Classroom Coursework
+                Load Demo Classroom Data
               </Button>
             </div>
           </TabsContent>
@@ -224,7 +233,7 @@ export function MoodleClassroomSyncDialog({
           ) : (
             <Button size="sm" onClick={handleSyncClassroom} disabled={isSubmitting} className="gap-1.5">
               {isSubmitting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <BookOpen className="w-3.5 h-3.5" />}
-              Sync Google Classroom
+              Import Demo Classroom Data
             </Button>
           )}
         </DialogFooter>

@@ -88,6 +88,12 @@ function AIChatContent() {
       });
 
       const data = await res.json();
+      if (!res.ok) {
+        setInput((prev) => (prev === "" ? prompt : prev));
+        toast.error(data.error || `Request failed (HTTP ${res.status})`);
+        return;
+      }
+
       if (data.error && data.aiUnavailable) {
         toast.error(data.error);
       }
@@ -97,6 +103,7 @@ function AIChatContent() {
         setTimeout(() => scrollToBottom(true), 100);
       }
     } catch (error: unknown) {
+      setInput((prev) => (prev === "" ? prompt : prev));
       const message = error instanceof Error ? error.message : "Failed to reach AI assistant";
       toast.error(message);
     } finally {
