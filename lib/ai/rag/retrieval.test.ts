@@ -4,7 +4,7 @@ import { retrieveRelevantChunks } from "./retrieval";
 import { runCopilot } from "@/lib/ai/orchestrator";
 import type { Note } from "@/lib/types";
 
-describe("Offline Second Brain RAG Retrieval (TensorFlow.js)", () => {
+describe("Offline Second Brain Keyword-Hash Retrieval", () => {
   const testNotes: Note[] = [
     {
       id: "note-1",
@@ -32,7 +32,7 @@ describe("Offline Second Brain RAG Retrieval (TensorFlow.js)", () => {
     },
   ];
 
-  it("indexes notes with TensorFlow.js vectors and retrieves relevant chunk with page number", async () => {
+  it("indexes notes with keyword-hash vectors and retrieves relevant chunk with page number", async () => {
     const indexResult = await indexNotes(testNotes);
     expect(indexResult.indexed).toBeGreaterThan(0);
 

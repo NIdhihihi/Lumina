@@ -60,8 +60,11 @@ export default function NotesPage() {
     setIsReindexing(true);
     try {
       const res = await fetch("/api/ai/index", { method: "POST" });
+      if (!res.ok) {
+        throw new Error(`HTTP ${res.status}`);
+      }
       const data = await res.json();
-      toast.success(`TensorFlow.js: Re-indexed ${data.indexed || 0} chunks locally.`);
+      toast.success(`Re-indexed ${data.indexed ?? 0} chunks locally.`);
     } catch {
       toast.error("Re-indexing failed.");
     } finally {
@@ -95,7 +98,7 @@ export default function NotesPage() {
             </Badge>
           </div>
           <p className="text-muted-foreground text-sm mt-1">
-            Offline Semantic RAG powered by on-device TensorFlow.js vectors. Zero data leaves your device.
+            Offline keyword-hash retrieval over local study notes &amp; PDFs. Zero data leaves your device.
           </p>
         </div>
 
@@ -105,7 +108,7 @@ export default function NotesPage() {
             size="sm"
             onClick={handleReindex}
             disabled={isReindexing || isRagPaused}
-            title={isRagPaused ? "RAG indexing paused by Smart Battery Guardian (<15% power)" : "Re-run local TensorFlow.js vector indexing"}
+            title={isRagPaused ? "RAG indexing paused by Smart Battery Guardian (<15% power)" : "Re-run local keyword-hash indexing"}
             className={isRagPaused ? "border-amber-500/40 text-amber-500" : ""}
           >
             <RefreshCw className={`w-3.5 h-3.5 mr-1.5 ${isReindexing ? "animate-spin" : ""}`} />
@@ -157,7 +160,7 @@ export default function NotesPage() {
         <div className="flex items-center gap-2 text-emerald-400">
           <ShieldCheck className="w-4 h-4 shrink-0" />
           <span>
-            <strong>Offline Vector Shield:</strong> Local vector database powered by TensorFlow.js. Data is stored on-device and searchable with zero internet connectivity.
+            <strong>Offline Keyword-Hash Index:</strong> Notes are indexed locally on-device and searchable without internet connectivity.
           </span>
         </div>
         <span className="text-muted-foreground font-mono text-[11px]">

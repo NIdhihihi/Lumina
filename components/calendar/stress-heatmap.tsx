@@ -86,7 +86,7 @@ export function StressHeatmap({
 
         <div className="flex items-center gap-3 shrink-0">
           <div className="text-right hidden sm:block">
-            <span className="text-[10px] text-muted-foreground block">Gmail & Calendar Sync</span>
+            <span className="text-[10px] text-muted-foreground block">Last Deadline Scan</span>
             <span className="text-[11px] font-mono font-medium text-foreground">
               {new Date(lastSynced).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
             </span>
@@ -99,7 +99,7 @@ export function StressHeatmap({
             className="text-xs h-8 border-current hover:bg-black/5 dark:hover:bg-white/5"
           >
             <RotateCw className={cn("w-3.5 h-3.5 mr-1.5", isSyncing && "animate-spin")} />
-            Sync Now
+            Rescan Deadlines
           </Button>
         </div>
       </div>

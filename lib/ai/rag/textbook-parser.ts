@@ -14,7 +14,7 @@ export async function extractPagesFromPDF(file: File): Promise<ExtractedPage[]> 
   const pdfjs = await import("pdfjs-dist");
 
   if (!pdfjs.GlobalWorkerOptions.workerSrc) {
-    pdfjs.GlobalWorkerOptions.workerSrc = `https://unpkg.com/pdfjs-dist@${pdfjs.version}/build/pdf.worker.min.mjs`;
+    pdfjs.GlobalWorkerOptions.workerSrc = "/workers/pdf.worker.min.mjs";
   }
 
   const loadingTask = pdfjs.getDocument({ data: new Uint8Array(arrayBuffer) });

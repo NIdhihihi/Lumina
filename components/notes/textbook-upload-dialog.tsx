@@ -87,7 +87,7 @@ export function TextbookUploadDialog({ onSuccess }: TextbookUploadDialogProps) {
       const attachments = pagesToNoteAttachments(file.name, extractedPages);
       const notePayload = {
         title: title || file.name,
-        content: `Textbook PDF indexed offline: ${file.name} (${extractedPages.length} pages). Ready for TensorFlow.js semantic search.`,
+        content: `Textbook PDF indexed offline: ${file.name} (${extractedPages.length} pages). Ready for local keyword-hash retrieval.`,
         subjectId: subject || undefined,
         attachments,
       };
@@ -100,10 +100,9 @@ export function TextbookUploadDialog({ onSuccess }: TextbookUploadDialogProps) {
 
       if (!res.ok) throw new Error("Failed to save note");
 
-      // Trigger TensorFlow.js vector indexing
       await fetch("/api/ai/index", { method: "POST" });
 
-      toast.success("Textbook indexed into local TensorFlow.js vector database! Offline search ready.");
+      toast.success("Textbook indexed locally! Offline keyword-hash search ready.");
       setOpen(false);
       resetState();
       onSuccess();
@@ -129,7 +128,7 @@ export function TextbookUploadDialog({ onSuccess }: TextbookUploadDialogProps) {
 
       await fetch("/api/ai/index", { method: "POST" });
 
-      toast.success(`Loaded "${sample.title}" and indexed into TensorFlow.js Vector DB!`);
+      toast.success(`Loaded "${sample.title}" and indexed locally!`);
       setOpen(false);
       resetState();
       onSuccess();
@@ -160,7 +159,7 @@ export function TextbookUploadDialog({ onSuccess }: TextbookUploadDialogProps) {
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-lg">
             <BookOpen className="w-5 h-5 text-primary" />
-            Local Textbook & Notes Ingestion (TensorFlow.js)
+            Local Textbook &amp; Notes Ingestion (Keyword-Hash Index)
           </DialogTitle>
           <div className="flex items-center gap-2 text-xs text-emerald-500 font-medium bg-emerald-500/10 px-2.5 py-1 rounded-md w-fit mt-1">
             <ShieldCheck className="w-3.5 h-3.5" />

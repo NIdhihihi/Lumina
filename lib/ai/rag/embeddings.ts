@@ -1,10 +1,8 @@
-import * as tf from "@tensorflow/tfjs";
-
 export type EmbeddingResult =
   | { ok: true; vector: number[] }
   | { ok: false; error: string };
 
-const EMBEDDING_DIM = 256;
+const HASH_VECTOR_DIM = 256;
 
 function getEmbeddingConfig() {
   return {
@@ -16,7 +14,7 @@ function getEmbeddingConfig() {
 }
 
 /**
- * 32-bit FNV-1a hash algorithm for deterministic subword hashing
+ * 32-bit FNV-1a hash algorithm for deterministic subword feature hashing.
  */
 function fnv1a(str: string): number {
   let hash = 2166136261;
@@ -27,73 +25,58 @@ function fnv1a(str: string): number {
   return hash >>> 0;
 }
 
+function addHashedFeature(vec: Float64Array, token: string, weight: number): void {
+  const h = fnv1a(token);
+  const dim = h % HASH_VECTOR_DIM;
+  const sign = (h & 0x80000000) === 0 ? 1 : -1;
+  vec[dim] += sign * weight;
+}
+
 /**
- * Generates local on-device dense embeddings using subword n-grams and TensorFlow.js tensor math.
- * 100% offline, privacy-first, zero data leaves the device.
+ * Pure-JS local keyword-hash retrieval vector (word + char 3/4-gram feature hashing + L2 norm).
+ * Runs completely offline without external ML runtimes.
  */
-export function embedTensorFlow(text: string): EmbeddingResult {
+export function embedKeywordHash(text: string): EmbeddingResult {
   if (!text || typeof text !== "string" || text.trim().length === 0) {
-    return { ok: true, vector: new Array(EMBEDDING_DIM).fill(0) };
+    return { ok: true, vector: new Array(HASH_VECTOR_DIM).fill(0) };
   }
 
-  try {
-    const vector = tf.tidy(() => {
-      const rawVector = new Float32Array(EMBEDDING_DIM);
-      const clean = text.toLowerCase().replace(/[^a-z0-9\s]/g, " ");
-      const words = clean.split(/\s+/).filter(Boolean);
+  const rawVector = new Float64Array(HASH_VECTOR_DIM);
+  const words = text
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, " ")
+    .split(/\s+/)
+    .filter(Boolean);
 
-      for (let i = 0; i < words.length; i++) {
-        const word = words[i];
-        const wordHash = fnv1a(word);
-        const wordDim = wordHash % EMBEDDING_DIM;
-        const wordSign = (wordHash & 0x80000000) === 0 ? 1 : -1;
-        rawVector[wordDim] += wordSign * 1.5;
-
-        // Character 3-grams for subword morphology
-        if (word.length >= 3) {
-          for (let j = 0; j <= word.length - 3; j++) {
-            const gram = word.slice(j, j + 3);
-            const gramHash = fnv1a(gram);
-            const dim = gramHash % EMBEDDING_DIM;
-            const sign = (gramHash & 0x80000000) === 0 ? 1 : -1;
-            rawVector[dim] += sign * 0.8;
-          }
-        }
-
-        // Character 4-grams for technical terminology
-        if (word.length >= 4) {
-          for (let j = 0; j <= word.length - 4; j++) {
-            const gram4 = word.slice(j, j + 4);
-            const gramHash4 = fnv1a(gram4);
-            const dim4 = gramHash4 % EMBEDDING_DIM;
-            const sign4 = (gramHash4 & 0x80000000) === 0 ? 1 : -1;
-            rawVector[dim4] += sign4 * 0.5;
-          }
-        }
-      }
-
-      // TensorFlow.js tensor creation and L2 unit-sphere normalization
-      const tensor = tf.tensor1d(rawVector);
-      const norm = tf.norm(tensor);
-      const normVal = norm.dataSync()[0];
-
-      if (normVal === 0) {
-        return Array.from(rawVector);
-      }
-
-      const normalized = tf.div(tensor, norm);
-      return Array.from(normalized.dataSync());
-    });
-
-    return { ok: true, vector };
-  } catch (error: any) {
-    return { ok: false, error: error?.message || "TensorFlow.js embedding generation failed." };
+  for (const word of words) {
+    addHashedFeature(rawVector, word, 1.5);
+    for (let j = 0; j <= word.length - 3; j++) {
+      addHashedFeature(rawVector, word.slice(j, j + 3), 0.8);
+    }
+    for (let j = 0; j <= word.length - 4; j++) {
+      addHashedFeature(rawVector, word.slice(j, j + 4), 0.5);
+    }
   }
+
+  let sumSq = 0;
+  for (let i = 0; i < HASH_VECTOR_DIM; i++) {
+    sumSq += rawVector[i] * rawVector[i];
+  }
+  const norm = Math.sqrt(sumSq);
+  if (norm === 0) {
+    return { ok: true, vector: new Array(HASH_VECTOR_DIM).fill(0) };
+  }
+
+  const normalized = new Array<number>(HASH_VECTOR_DIM);
+  for (let i = 0; i < HASH_VECTOR_DIM; i++) {
+    normalized[i] = rawVector[i] / norm;
+  }
+  return { ok: true, vector: normalized };
 }
 
 async function embedOpenAI(text: string, apiKey: string, model: string): Promise<EmbeddingResult> {
   if (!apiKey) {
-    return embedTensorFlow(text);
+    return embedKeywordHash(text);
   }
 
   try {
@@ -107,19 +90,17 @@ async function embedOpenAI(text: string, apiKey: string, model: string): Promise
     });
 
     if (!response.ok) {
-      // Graceful fallback to offline TensorFlow.js
-      return embedTensorFlow(text);
+      return embedKeywordHash(text);
     }
 
     const data = await response.json();
     const vector = data.data?.[0]?.embedding;
     if (!Array.isArray(vector)) {
-      return embedTensorFlow(text);
+      return embedKeywordHash(text);
     }
     return { ok: true, vector };
   } catch {
-    // If offline or network error in basement, use local TF.js
-    return embedTensorFlow(text);
+    return embedKeywordHash(text);
   }
 }
 
@@ -132,16 +113,16 @@ async function embedOllama(text: string, baseUrl: string): Promise<EmbeddingResu
     });
 
     if (!response.ok) {
-      return embedTensorFlow(text);
+      return embedKeywordHash(text);
     }
 
     const data = await response.json();
     if (!Array.isArray(data.embedding)) {
-      return embedTensorFlow(text);
+      return embedKeywordHash(text);
     }
     return { ok: true, vector: data.embedding };
   } catch {
-    return embedTensorFlow(text);
+    return embedKeywordHash(text);
   }
 }
 
@@ -154,10 +135,10 @@ export async function embedText(text: string): Promise<EmbeddingResult> {
     case "ollama":
       return embedOllama(text, ollamaBaseUrl);
     case "local":
-    case "tensorflow":
-    case "tfjs":
+    case "keyword":
+    case "hash":
     default:
-      return embedTensorFlow(text);
+      return embedKeywordHash(text);
   }
 }
 
@@ -173,14 +154,15 @@ export async function embedTexts(texts: string[]): Promise<EmbeddingResult[] | {
 
 export function cosineSimilarity(a: number[], b: number[]): number {
   if (a.length === 0 || b.length === 0 || a.length !== b.length) return 0;
-  
-  return tf.tidy(() => {
-    const tA = tf.tensor1d(a);
-    const tB = tf.tensor1d(b);
-    const dot = tf.dot(tA, tB).dataSync()[0];
-    const normA = tf.norm(tA).dataSync()[0];
-    const normB = tf.norm(tB).dataSync()[0];
-    if (normA === 0 || normB === 0) return 0;
-    return dot / (normA * normB);
-  });
+
+  let dot = 0;
+  let normA = 0;
+  let normB = 0;
+  for (let i = 0; i < a.length; i++) {
+    dot += a[i] * b[i];
+    normA += a[i] * a[i];
+    normB += b[i] * b[i];
+  }
+  const denom = Math.sqrt(normA) * Math.sqrt(normB);
+  return denom === 0 ? 0 : dot / denom;
 }

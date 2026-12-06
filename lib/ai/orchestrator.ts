@@ -176,21 +176,21 @@ export async function runCopilot(message: string): Promise<OrchestratorResult> {
 
   const completion = await generateCompletion(messages, { maxTokens: 1200 });
   if (!completion.ok) {
-    // Offline-First Copilot Engine (TensorFlow.js Local RAG & Signal-Dead Basement Mode)
+    // Offline-First Copilot Fallback (Signal-Dead Basement Mode)
     if (sources.length > 0) {
       const top = sources[0];
       const sourceName = top.attachmentName || top.noteTitle;
       const pageTag = top.approxPage ? ` (Page ${top.approxPage})` : "";
       const offlineRagResponse = [
-        `🛡️ **Offline Second Brain (TensorFlow.js RAG)**`,
+        `🛡️ **Offline Second Brain**`,
         ``,
         `From your local textbook/notes **${sourceName}**${pageTag}:`,
         ``,
         `> "${top.snippet.trim()}"`,
         ``,
         top.approxPage
-          ? `📍 *Source: ${sourceName}, approx. Page ${top.approxPage} (Processed 100% on-device via local vector DB).*`
-          : `📍 *Source: ${sourceName} (Processed 100% on-device via local vector DB).*`,
+          ? `📍 *Source: ${sourceName}, approx. Page ${top.approxPage} (Retrieved from your indexed study materials).*`
+          : `📍 *Source: ${sourceName} (Retrieved from your indexed study materials).*`,
       ].join("\n");
 
       return {

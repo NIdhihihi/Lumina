@@ -124,11 +124,11 @@ function AIChatContent() {
             <h2 className="text-2xl sm:text-3xl font-bold tracking-tight">Offline Second Brain (RAG)</h2>
             <Badge variant="outline" className="border-emerald-500/40 text-emerald-500 bg-emerald-500/10 gap-1 text-xs">
               <ShieldCheck className="w-3.5 h-3.5" />
-              TensorFlow.js Active
+              Local Second Brain
             </Badge>
           </div>
           <p className="text-muted-foreground text-xs sm:text-sm mt-0.5">
-            On-device semantic search over textbooks and notes. Works 100% offline in college basements.
+            Retrieval over your textbooks and notes (local keyword-hash index by default, or configured OpenAI/Ollama embeddings).
           </p>
         </div>
         <div className="flex items-center gap-2 text-xs text-muted-foreground bg-accent px-3 py-1.5 rounded-full w-fit shrink-0">
@@ -170,7 +170,7 @@ function AIChatContent() {
                 <Bot className="w-12 h-12 text-muted-foreground mb-4 opacity-50" />
                 <h3 className="font-semibold text-base">Local Second Brain Ready</h3>
                 <p className="text-xs text-muted-foreground max-w-sm mt-1">
-                  Ask questions about your uploaded textbook PDFs, attendance policies, or exam prep. All embeddings and searches run on-device via TensorFlow.js.
+                  Ask questions about your uploaded textbook PDFs, attendance policies, or exam prep using your configured search index.
                 </p>
               </div>
             )}
@@ -224,7 +224,7 @@ function AIChatContent() {
                   <Loader2 className="w-4 h-4 text-white animate-spin" />
                 </div>
                 <div className="bg-muted px-4 py-2.5 rounded-2xl rounded-tl-none text-xs text-muted-foreground">
-                  Searching local vector database (TensorFlow.js)...
+                  Searching your study materials...
                 </div>
               </div>
             )}
@@ -270,7 +270,7 @@ function AIChatContent() {
             </form>
             <div className="flex items-center justify-center gap-1.5 text-[11px] text-muted-foreground mt-2">
               <ShieldCheck className="w-3.5 h-3.5 text-emerald-500" />
-              <span>Offline Shield: Queries are resolved locally using on-device TensorFlow.js vector indexing.</span>
+              <span>Privacy Mode: Runs locally via keyword-hash retrieval when no cloud/Ollama embedding provider is configured.</span>
             </div>
           </div>
         </CardContent>

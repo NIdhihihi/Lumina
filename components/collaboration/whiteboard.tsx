@@ -1,9 +1,16 @@
 "use client";
 
-import { useState, useRef } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { 
   Pin, 
   Trash2, 
@@ -12,9 +19,12 @@ import {
   Sparkles, 
   RotateCcw,
   Cpu,
-  Share2
+  Share2,
+  AlertTriangle,
+  Eye
 } from "lucide-react";
 import { toast } from "sonner";
+import type { BoardSaveResult } from "@/app/hub/page";
 
 export interface GateNode {
   id: string;
@@ -34,7 +44,8 @@ export interface WireConnection {
 
 interface WhiteboardProps {
   initialGates?: GateNode[];
-  onPinToChat: (circuitData: any) => void;
+  serverVersion?: number;
+  onPinToChat: (circuitData: any, baseVersion: number) => Promise<BoardSaveResult>;
   currentUser?: string;
 }
 
@@ -46,20 +57,58 @@ const GATE_TYPES: { type: GateNode["type"]; label: string; color: string }[] = [
   { type: "NAND", label: "NAND Gate", color: "#ef4444" },
 ];
 
-export function Whiteboard({ initialGates, onPinToChat, currentUser = "Renee" }: WhiteboardProps) {
+export function Whiteboard({
+  initialGates,
+  serverVersion = 1,
+  onPinToChat,
+  currentUser = "You",
+}: WhiteboardProps) {
   const [gates, setGates] = useState<GateNode[]>(
-    initialGates || [
+    initialGates ?? [
       { id: "g-1", type: "XOR", x: 120, y: 70, label: "Sum (A ⊕ B)", color: "#8b5cf6" },
       { id: "g-2", type: "AND", x: 120, y: 200, label: "Carry (A · B)", color: "#10b981" },
     ]
   );
+  const isDirtyRef = useRef(false);
+  const baseVersionRef = useRef(serverVersion);
+  const hasConflictRef = useRef(false);
+  const [hasConflict, setHasConflict] = useState(false);
+  const [showRemotePreview, setShowRemotePreview] = useState(false);
+  const [inspectedVersion, setInspectedVersion] = useState<number | null>(null);
+  const [inspectedRemoteGates, setInspectedRemoteGates] = useState<GateNode[]>(initialGates ?? []);
 
   const [activeTool, setActiveTool] = useState<"select" | "wire">("select");
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const [dragOffset, setDragOffset] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
   const [selectedGate, setSelectedGate] = useState<string | null>(null);
+  const [isSaving, setIsSaving] = useState(false);
+  const isSavingRef = useRef(false);
+
+  const applyServerGates = (incoming: GateNode[], ver: number) => {
+    const validIds = new Set(incoming.map((g) => g.id));
+    setGates(incoming);
+    setSelectedGate((sel) => (sel && validIds.has(sel) ? sel : null));
+    setDraggingId(null);
+    baseVersionRef.current = ver;
+    isDirtyRef.current = false;
+    hasConflictRef.current = false;
+    setHasConflict(false);
+  };
+
+  useEffect(() => {
+    if (!isDirtyRef.current && !isSaving && !isSavingRef.current && !hasConflictRef.current) {
+      baseVersionRef.current = serverVersion;
+      if (initialGates !== undefined) {
+        const validIds = new Set(initialGates.map((g) => g.id));
+        setGates(initialGates);
+        setSelectedGate((sel) => (sel && validIds.has(sel) ? sel : null));
+        setDraggingId(null);
+      }
+    }
+  }, [initialGates, serverVersion, isSaving]);
 
   const handleAddGate = (type: GateNode["type"], color: string) => {
+    if (isSavingRef.current) return;
     const newGate: GateNode = {
       id: `gate-${Date.now()}`,
       type,
@@ -68,12 +117,14 @@ export function Whiteboard({ initialGates, onPinToChat, currentUser = "Renee" }:
       label: `${type} Gate`,
       color,
     };
+    isDirtyRef.current = true;
     setGates((prev) => [...prev, newGate]);
     toast.success(`Placed ${type} logic gate on whiteboard.`);
   };
 
   const handleMouseDown = (e: React.MouseEvent, gateId: string) => {
     e.stopPropagation();
+    if (isSavingRef.current) return;
     const gate = gates.find((g) => g.id === gateId);
     if (!gate) return;
 
@@ -86,7 +137,8 @@ export function Whiteboard({ initialGates, onPinToChat, currentUser = "Renee" }:
   };
 
   const handleMouseMove = (e: React.MouseEvent) => {
-    if (!draggingId) return;
+    if (!draggingId || isSavingRef.current) return;
+    isDirtyRef.current = true;
     setGates((prev) =>
       prev.map((g) =>
         g.id === draggingId
@@ -105,25 +157,56 @@ export function Whiteboard({ initialGates, onPinToChat, currentUser = "Renee" }:
   };
 
   const handleDeleteSelected = () => {
-    if (!selectedGate) return;
+    if (!selectedGate || isSavingRef.current) return;
+    isDirtyRef.current = true;
     setGates((prev) => prev.filter((g) => g.id !== selectedGate));
     setSelectedGate(null);
     toast.info("Deleted gate from circuit.");
   };
 
   const handleReset = () => {
+    if (isSavingRef.current) return;
+    isDirtyRef.current = true;
     setGates([]);
     setSelectedGate(null);
   };
 
-  const handlePin = () => {
-    onPinToChat({
-      gates,
-      pinnedAt: new Date().toISOString(),
-      pinnedBy: currentUser,
-      title: "Shared Logic Gate Circuit",
-    });
-    toast.success("Logic Gate circuit pinned to group discussion!");
+  const handlePin = async () => {
+    if (isSavingRef.current || hasConflictRef.current) return;
+    isSavingRef.current = true;
+    setIsSaving(true);
+    setDraggingId(null);
+    try {
+      const result = await onPinToChat(
+        {
+          gates,
+          pinnedAt: new Date().toISOString(),
+          pinnedBy: currentUser,
+          title: "Shared Logic Gate Circuit",
+        },
+        baseVersionRef.current
+      );
+      if (result.ok) {
+        if (result.appliedToBoard) {
+          baseVersionRef.current = result.version;
+        }
+        isDirtyRef.current = false;
+        hasConflictRef.current = false;
+        setHasConflict(false);
+        setInspectedVersion(null);
+      } else if (result.conflict) {
+        hasConflictRef.current = true;
+        setHasConflict(true);
+        setInspectedVersion(null);
+        setShowRemotePreview(false);
+      } else {
+        // Protect unedited gates & baseVersionRef from being replaced by a concurrent refresh after failure
+        isDirtyRef.current = true;
+      }
+    } finally {
+      isSavingRef.current = false;
+      setIsSaving(false);
+    }
   };
 
   // Render SVG Symbol for each logic gate
@@ -216,20 +299,110 @@ export function Whiteboard({ initialGates, onPinToChat, currentUser = "Renee" }:
         </div>
         <div className="flex gap-2">
           {selectedGate && (
-            <Button variant="ghost" size="sm" onClick={handleDeleteSelected} className="text-xs text-destructive h-8">
+            <Button variant="ghost" size="sm" onClick={handleDeleteSelected} disabled={isSaving} className="text-xs text-destructive h-8">
               <Trash2 className="w-3.5 h-3.5 mr-1" /> Delete Gate
             </Button>
           )}
-          <Button variant="outline" size="sm" onClick={handleReset} className="text-xs h-8">
+          <Button variant="outline" size="sm" onClick={handleReset} disabled={isSaving} className="text-xs h-8">
             <RotateCcw className="w-3.5 h-3.5 mr-1" /> Clear
           </Button>
-          <Button size="sm" onClick={handlePin} className="text-xs h-8 bg-blue-600 hover:bg-blue-700 text-white">
-            <Pin className="w-3.5 h-3.5 mr-1" /> Pin to Chat
+          <Button size="sm" onClick={handlePin} disabled={isSaving || hasConflict} className="text-xs h-8 bg-blue-600 hover:bg-blue-700 text-white">
+            <Pin className="w-3.5 h-3.5 mr-1" /> {isSaving ? "Saving..." : "Pin to Chat"}
           </Button>
         </div>
       </CardHeader>
 
       <CardContent className="p-0 flex-1 flex flex-col">
+        {hasConflict && (
+          <div className="p-2.5 border-b bg-amber-500/10 border-amber-500/30 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <span className="flex items-center gap-1.5 text-amber-600 dark:text-amber-400 font-medium">
+              <AlertTriangle className="w-4 h-4 shrink-0" />
+              {inspectedVersion === null
+                ? `Whiteboard updated remotely to v${serverVersion}. Inspect Remote v${serverVersion} before keeping your draft.`
+                : inspectedVersion !== serverVersion
+                ? `Remote whiteboard advanced to v${serverVersion} (last reviewed v${inspectedVersion}). Inspect Remote v${serverVersion} before keeping your draft.`
+                : `Inspected remote whiteboard v${serverVersion}. Your local draft is preserved.`}
+            </span>
+            <div className="flex items-center gap-1.5">
+              <Button
+                size="sm"
+                variant="secondary"
+                className="h-7 text-xs"
+                onClick={() => {
+                  setInspectedVersion(serverVersion);
+                  setInspectedRemoteGates(initialGates ?? []);
+                  setShowRemotePreview(true);
+                }}
+              >
+                <Eye className="w-3.5 h-3.5 mr-1" /> Inspect Remote v{serverVersion}
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                className="h-7 text-xs"
+                onClick={() => {
+                  setShowRemotePreview(false);
+                  setInspectedVersion(null);
+                  applyServerGates(initialGates ?? [], serverVersion);
+                }}
+              >
+                Load Remote v{serverVersion}
+              </Button>
+              <Button
+                size="sm"
+                variant="default"
+                disabled={inspectedVersion !== serverVersion}
+                className="h-7 text-xs"
+                onClick={() => {
+                  if (inspectedVersion !== serverVersion) return;
+                  baseVersionRef.current = inspectedVersion;
+                  isDirtyRef.current = true;
+                  hasConflictRef.current = false;
+                  setHasConflict(false);
+                  setInspectedVersion(null);
+                  setShowRemotePreview(false);
+                  toast.info(`Draft kept (synced to v${inspectedVersion}). Click Pin to Chat again to save.`);
+                }}
+              >
+                {inspectedVersion !== null
+                  ? `Keep Draft (Re-sync v${inspectedVersion})`
+                  : "Keep Draft (Inspect First)"}
+              </Button>
+            </div>
+          </div>
+        )}
+        <Dialog open={showRemotePreview && hasConflict} onOpenChange={setShowRemotePreview}>
+          <DialogContent className="max-w-lg">
+            <DialogHeader>
+              <DialogTitle>Remote Whiteboard (v{inspectedVersion})</DialogTitle>
+              <DialogDescription>
+                Read-only preview of the server gates. Your local draft remains untouched.
+              </DialogDescription>
+            </DialogHeader>
+            <div className="max-h-72 overflow-y-auto space-y-2 text-xs">
+              {inspectedRemoteGates.length === 0 ? (
+                <p className="text-muted-foreground py-4 text-center">
+                  Remote whiteboard has 0 gates.
+                </p>
+              ) : (
+                inspectedRemoteGates.map((gate) => (
+                  <div
+                    key={gate.id}
+                    className="flex items-center justify-between border rounded-md px-3 py-2 bg-muted/30"
+                  >
+                    <div className="flex items-center gap-2">
+                      <Badge variant="outline">{gate.type}</Badge>
+                      <span className="font-medium">{gate.label}</span>
+                    </div>
+                    <span className="text-muted-foreground font-mono">
+                      ({Math.round(gate.x)}, {Math.round(gate.y)})
+                    </span>
+                  </div>
+                ))
+              )}
+            </div>
+          </DialogContent>
+        </Dialog>
         {/* Toolbar */}
         <div className="p-2 border-b bg-accent/20 flex flex-wrap items-center gap-2">
           <span className="text-[11px] font-semibold text-muted-foreground mr-1">Add Logic Gate:</span>
@@ -238,6 +411,7 @@ export function Whiteboard({ initialGates, onPinToChat, currentUser = "Renee" }:
               key={g.type}
               size="sm"
               variant="outline"
+              disabled={isSaving}
               className="h-7 text-xs font-mono font-bold"
               style={{ borderColor: `${g.color}50`, color: g.color }}
               onClick={() => handleAddGate(g.type, g.color)}

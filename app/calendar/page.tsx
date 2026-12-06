@@ -32,7 +32,7 @@ export default function CalendarPage() {
         setLastSynced(data.lastSynced || new Date().toISOString());
       }
     } catch {
-      toast.error("Failed to load Calendar & Gmail sync data.");
+      toast.error("Failed to load deadline scan data.");
     }
   };
 
@@ -50,10 +50,10 @@ export default function CalendarPage() {
         setEmails(data.emails || []);
         setScannedDeadlines(data.scannedDeadlines || []);
         setLastSynced(data.lastSynced);
-        toast.success("Gmail & Google Calendar sync complete! Stress Heatmap updated.");
+        toast.success("Academic deadline scan refreshed! Stress Heatmap updated.");
       }
     } catch {
-      toast.error("Sync operation failed.");
+      toast.error("Scan refresh failed.");
     } finally {
       setIsSyncing(false);
     }
@@ -66,11 +66,11 @@ export default function CalendarPage() {
           <div className="flex items-center gap-2">
             <h2 className="text-3xl font-bold tracking-tight">Academic Calendar & Stress Meter</h2>
             <Badge variant="outline" className="text-xs text-blue-500 border-blue-500/30">
-              Gmail & Calendar Live
+              Moodle .ics &amp; Manual Email Scan
             </Badge>
           </div>
           <p className="text-muted-foreground">
-            Scans academic keywords in emails to generate your color-coded deadline collision heatmap.
+            Scans synced Moodle feeds and manually imported academic notices to plot your deadline collision heatmap.
           </p>
         </div>
 
@@ -82,7 +82,7 @@ export default function CalendarPage() {
             className="text-xs h-9 border-primary/40 hover:border-primary text-primary gap-1.5"
           >
             <Sparkles className="w-3.5 h-3.5 text-amber-500" />
-            Connect Moodle / Classroom
+            Import Moodle / Demo Feeds
           </Button>
 
           <Tabs value={activeTab} onValueChange={setActiveTab}>
@@ -123,7 +123,7 @@ export default function CalendarPage() {
                   Academic Keyword Email Feed
                 </CardTitle>
                 <CardDescription className="text-xs">
-                  Scanned Gmail and Moodle emails with detected deadlines and urgency weights.
+                  Imported academic notices and Moodle entries with detected deadlines and urgency weights (manual/sample feed — no live Gmail OAuth).
                 </CardDescription>
               </CardHeader>
               <CardContent className="p-4 space-y-3">

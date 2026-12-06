@@ -40,6 +40,10 @@ export async function extractTextFromImage(
 ): Promise<string> {
   const Tesseract = await import("tesseract.js");
   const result = await Tesseract.recognize(file, "eng", {
+    workerPath: "/workers/tesseract/worker.min.js",
+    corePath: "/workers/tesseract",
+    langPath: "/workers/tesseract",
+    workerBlobURL: false,
     logger: (m) => {
       if (m.status === "recognizing text" && typeof m.progress === "number") {
         onProgress?.(Math.round(m.progress * 100));
@@ -53,10 +57,9 @@ export async function extractTextFromPDF(file: File): Promise<string> {
   const arrayBuffer = await file.arrayBuffer();
   // Dynamic import of pdfjs-dist to keep client bundles clean
   const pdfjs = await import("pdfjs-dist");
-  
-  // Set standard worker configuration if available
+
   if (!pdfjs.GlobalWorkerOptions.workerSrc) {
-    pdfjs.GlobalWorkerOptions.workerSrc = `https://unpkg.com/pdfjs-dist@${pdfjs.version}/build/pdf.worker.min.mjs`;
+    pdfjs.GlobalWorkerOptions.workerSrc = "/workers/pdf.worker.min.mjs";
   }
 
   const loadingTask = pdfjs.getDocument({ data: new Uint8Array(arrayBuffer) });
