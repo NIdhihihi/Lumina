@@ -28,21 +28,23 @@ export function ProfileSettingsDialog({ open, onOpenChange }: ProfileSettingsDia
 
   useEffect(() => {
     // Load persisted profile from localStorage if available
-    if (typeof window !== "undefined") {
-      const stored = localStorage.getItem("lumina_student_profile");
-      if (stored) {
-        try {
-          const parsed = JSON.parse(stored);
-          setFormData(parsed);
-          updateProfile(parsed);
-          return;
-        } catch {
-          // fallback
+    queueMicrotask(() => {
+      if (typeof window !== "undefined") {
+        const stored = localStorage.getItem("lumina_student_profile");
+        if (stored) {
+          try {
+            const parsed = JSON.parse(stored) as StudentProfile;
+            setFormData(parsed);
+            updateProfile(parsed);
+            return;
+          } catch {
+            // fallback
+          }
         }
       }
-    }
-    setFormData(profile);
-  }, [open]);
+      setFormData(profile);
+    });
+  }, [open, profile, updateProfile]);
 
   const handleSave = () => {
     if (!formData.name.trim()) {

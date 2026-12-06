@@ -40,45 +40,65 @@ export default function FocusPage() {
   // Cognitive Debt State
   const [cognitiveDebt, setCognitiveDebt] = useState(15); // baseline starting debt
   const [timelineEvents, setTimelineEvents] = useState<ContextSwitchEvent[]>([]);
+  const [sessionStartTime, setSessionStartTime] = useState<number | null>(null);
   const lastSwitchRef = useRef<number | null>(null);
-  const sessionStartRef = useRef<number | null>(null);
-  const lastFocusStretchRef = useRef<number>(Date.now());
+  const lastFocusStretchRef = useRef<number | null>(null);
 
   const focusScore = debtToFocusScore(cognitiveDebt);
   const flowState = getFlowState(focusScore);
 
+  const handleTimerComplete = () => {
+    setIsActive(false);
+    stopFocus();
+    if (mode === "focus") {
+      setSessionsCompleted((prev) => prev + 1);
+      toast.success("Focus block complete! Cognitive debt reduced.");
+      setMode("break");
+      setTimeLeft(5 * 60);
+    } else {
+      toast.success("Break complete! Ready for deep flow.");
+      setMode("focus");
+      setTimeLeft(25 * 60);
+    }
+  };
+
   // Sync state with global store
   useEffect(() => {
-    setIsActive(focusSession.isActive);
+    queueMicrotask(() => setIsActive(focusSession.isActive));
   }, [focusSession.isActive]);
 
   useEffect(() => {
     if (focusSession.isActive) {
-      setTimeLeft(focusSession.timeLeft);
+      queueMicrotask(() => setTimeLeft(focusSession.timeLeft));
     }
   }, [focusSession.timeLeft, focusSession.isActive]);
 
   // Exponential decay of cognitive debt driven by focus timer ticks
   useEffect(() => {
     if (isActive && mode === "focus") {
-      setCognitiveDebt((prevDebt) => calculateDecayedDebt(prevDebt, 1));
+      queueMicrotask(() => setCognitiveDebt((prevDebt) => calculateDecayedDebt(prevDebt, 1)));
     }
   }, [focusSession.timeLeft, isActive, mode]);
 
   useEffect(() => {
     if (isActive && timeLeft === 0) {
-      handleTimerComplete();
+      queueMicrotask(() => handleTimerComplete());
     }
   }, [isActive, timeLeft]);
 
   // ContextSwitch Screen & Visibility Event Listeners
   useEffect(() => {
     if (!isActive || mode !== "focus") return;
+    if (lastFocusStretchRef.current === null) {
+      lastFocusStretchRef.current = Date.now();
+    }
 
     const handleVisibilityOrBlur = () => {
       if (document.hidden) {
         const now = Date.now();
-        const stretchSeconds = Math.round((now - lastFocusStretchRef.current) / 1000);
+        const stretchSeconds = Math.round(
+          (now - (lastFocusStretchRef.current ?? now)) / 1000
+        );
 
         // Apply switch penalty
         const { newDebt, isRapid, penaltyApplied } = applySwitchPenalty(
@@ -130,29 +150,11 @@ export default function FocusPage() {
     };
   }, [isActive, mode, cognitiveDebt]);
 
-  const handleTimerComplete = () => {
-    setIsActive(false);
-    stopFocus();
-    if (mode === "focus") {
-      setSessionsCompleted((prev) => prev + 1);
-      toast.success("Focus block complete! Cognitive debt reduced.");
-      setMode("break");
-      setTimeLeft(5 * 60);
-    } else {
-      toast.success("Break complete! Ready for deep flow.");
-      setMode("focus");
-      setTimeLeft(25 * 60);
-    }
-  };
-
-  const handleTogglePet = () => {
-    setPetEnabled(!focusSession.isPetEnabled);
-  };
-
   const toggleTimer = () => {
     if (!isActive) {
-      sessionStartRef.current = Date.now();
-      lastFocusStretchRef.current = Date.now();
+      const now = Date.now();
+      setSessionStartTime(now);
+      lastFocusStretchRef.current = now;
       if (!focusSession.isActive) {
         startFocus(Math.round(timeLeft / 60) || 25);
       } else {
@@ -163,6 +165,10 @@ export default function FocusPage() {
       pauseFocus();
       setIsActive(false);
     }
+  };
+
+  const handleTogglePet = () => {
+    setPetEnabled(!focusSession.isPetEnabled);
   };
 
   const resetTimer = () => {
@@ -332,7 +338,7 @@ export default function FocusPage() {
             <div className="md:col-span-4">
               <TaskSwitchTimeline
                 events={timelineEvents}
-                sessionStartTime={sessionStartRef.current}
+                sessionStartTime={sessionStartTime}
                 currentDebt={cognitiveDebt}
               />
             </div>

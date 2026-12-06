@@ -9,6 +9,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, Dialog
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { TextbookUploadDialog } from "@/components/notes/textbook-upload-dialog";
+import type { Note } from "@/lib/types";
 import { useLuminaStore } from "@/hooks/use-lumina-store";
 import { toast } from "sonner";
 import { useRouter } from "next/navigation";
@@ -72,7 +73,7 @@ export default function NotesPage() {
     }
   };
 
-  const askAiAboutNote = (note: any) => {
+  const askAiAboutNote = (note: Note) => {
     const query = encodeURIComponent(`Explain key concepts from: ${note.title}`);
     router.push(`/rag?prompt=${query}`);
   };
@@ -82,7 +83,7 @@ export default function NotesPage() {
   const filteredNotes = safeNotes.filter((n) =>
     n?.title?.toLowerCase().includes(search.toLowerCase()) ||
     n?.content?.toLowerCase().includes(search.toLowerCase()) ||
-    n?.attachments?.some((a: any) => a.name?.toLowerCase().includes(search.toLowerCase()) || a.textContent?.toLowerCase().includes(search.toLowerCase()))
+    n?.attachments?.some((a) => a.name?.toLowerCase().includes(search.toLowerCase()) || a.textContent?.toLowerCase().includes(search.toLowerCase()))
   );
 
   return (
@@ -228,7 +229,7 @@ export default function NotesPage() {
                       Attached Chapters / Pages
                     </span>
                     <div className="flex flex-wrap gap-1.5">
-                      {note.attachments?.map((att: any, idx: number) => (
+                      {note.attachments?.map((att, idx) => (
                         <Badge key={idx} variant="secondary" className="text-[10px] py-0 px-2 h-5 font-normal">
                           {att.name} {att.approxPage ? `• p.${att.approxPage}` : ""}
                         </Badge>

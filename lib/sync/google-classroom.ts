@@ -10,8 +10,17 @@ export interface ClassroomCoursework {
   type: "assignment" | "coursework";
 }
 
+export interface GoogleClassroomCourseworkInput {
+  id?: string;
+  courseId?: string;
+  title?: string;
+  description?: string;
+  dueDate?: { year?: number; month?: number; day?: number };
+  dueTime?: { hours?: number; minutes?: number };
+}
+
 export function parseGoogleClassroomItem(
-  item: any,
+  item: GoogleClassroomCourseworkInput,
   courseName = "Google Classroom"
 ): ClassroomCoursework {
   let dueDate = new Date().toISOString().split("T")[0];

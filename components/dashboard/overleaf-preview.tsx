@@ -87,28 +87,34 @@ export function OverleafPreview({ className }: OverleafPreviewProps) {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [reviewStatus, setReviewStatus] = useState<string | null>("Approved by Team ✅");
 
-  const [projectConfig, setProjectConfig] = useState<OverleafProjectConfig>({
-    ...DEFAULT_CONFIG,
-    authors: `${profile.name || "Student"} (Lead), Lab Partner 1, Lab Partner 2`,
-  });
-
-  useEffect(() => {
+  const [projectConfig, setProjectConfig] = useState<OverleafProjectConfig>(() => {
     if (typeof window !== "undefined") {
       const stored = localStorage.getItem("lumina_overleaf_config");
       if (stored) {
         try {
-          setProjectConfig(JSON.parse(stored));
-          return;
+          return JSON.parse(stored) as OverleafProjectConfig;
         } catch {
-          // ignore
+          // ignore invalid stored config
         }
       }
     }
+    return {
+      ...DEFAULT_CONFIG,
+      authors: `${profile.name || "Student"} (Lead), Lab Partner 1, Lab Partner 2`,
+    };
+  });
+
+  useEffect(() => {
+    if (typeof window !== "undefined" && localStorage.getItem("lumina_overleaf_config")) {
+      return;
+    }
     if (profile.name && profile.name !== "Student") {
-      setProjectConfig((prev) => ({
-        ...prev,
-        authors: `${profile.name} (Lead), Lab Partner 1, Lab Partner 2`,
-      }));
+      queueMicrotask(() => {
+        setProjectConfig((prev) => ({
+          ...prev,
+          authors: `${profile.name} (Lead), Lab Partner 1, Lab Partner 2`,
+        }));
+      });
     }
   }, [profile.name]);
 
@@ -221,7 +227,11 @@ export function OverleafPreview({ className }: OverleafPreviewProps) {
       </CardHeader>
 
       <CardContent className="pt-0">
-        <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as any)} className="w-full">
+        <Tabs
+          value={activeTab}
+          onValueChange={(v) => setActiveTab(v as "compiled" | "source")}
+          className="w-full"
+        >
           <div className="flex justify-between items-center mb-2">
             <TabsList className="h-7">
               <TabsTrigger value="compiled" className="text-xs h-6 px-2.5">

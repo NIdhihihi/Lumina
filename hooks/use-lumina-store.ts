@@ -1,4 +1,12 @@
 import { create } from 'zustand';
+import type {
+  ChatMessage,
+  ClassSession,
+  Expense,
+  Note,
+  Subject,
+  Task,
+} from '@/lib/types';
 
 export interface StudentProfile {
   name: string;
@@ -42,12 +50,12 @@ const DEFAULT_FOCUS_SESSION: FocusSessionState = {
 
 interface LuminaState {
   profile: StudentProfile;
-  notes: any[];
-  attendance: any[];
-  expenses: any[];
-  tasks: any[];
-  chatHistory: any[];
-  timetable: any[];
+  notes: Note[];
+  attendance: Subject[];
+  expenses: Expense[];
+  tasks: Task[];
+  chatHistory: ChatMessage[];
+  timetable: ClassSession[];
   isRagPaused: boolean;
   focusSession: FocusSessionState;
   updateProfile: (profile: Partial<StudentProfile>) => void;

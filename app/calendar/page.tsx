@@ -37,7 +37,26 @@ export default function CalendarPage() {
   };
 
   useEffect(() => {
-    loadSyncData();
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch("/api/sync/gmail-calendar");
+        if (res.ok && !cancelled) {
+          const data = await res.json();
+          setSummary(data.stressSummary);
+          setEmails(data.emails || []);
+          setScannedDeadlines(data.scannedDeadlines || []);
+          setLastSynced(data.lastSynced || new Date().toISOString());
+        }
+      } catch {
+        if (!cancelled) {
+          toast.error("Failed to load deadline scan data.");
+        }
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const handleManualSync = async () => {

@@ -33,7 +33,7 @@ const badSpending = safeExpenses
             <TrendingDown className="h-3 w-3 text-green-500" />
           )}
           <p className="text-[10px] text-muted-foreground">
-            ${badSpending.toFixed(2)} on "bad" spending
+            ${badSpending.toFixed(2)} on &quot;bad&quot; spending
           </p>
         </div>
       </CardContent>

@@ -99,7 +99,11 @@ export function TimetableUploadDialog({ existingSubjects, onImportComplete }: Ti
     }
   };
 
-  const handleEntryChange = (id: string, field: keyof ParsedTimetableEntry, value: any) => {
+  const handleEntryChange = <K extends keyof ParsedTimetableEntry>(
+    id: string,
+    field: K,
+    value: ParsedTimetableEntry[K]
+  ) => {
     setParsedEntries((prev) =>
       prev.map((item) => (item.id === id ? { ...item, [field]: value } : item))
     );
@@ -371,7 +375,13 @@ export function TimetableUploadDialog({ existingSubjects, onImportComplete }: Ti
                       <div className="col-span-2">
                         <Select
                           value={String(item.dayOfWeek)}
-                          onValueChange={(val) => handleEntryChange(item.id, "dayOfWeek", Number(val))}
+                          onValueChange={(val) =>
+                            handleEntryChange(
+                              item.id,
+                              "dayOfWeek",
+                              Number(val) as ParsedTimetableEntry["dayOfWeek"]
+                            )
+                          }
                         >
                           <SelectTrigger className="h-8 text-xs">
                             <SelectValue />

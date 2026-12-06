@@ -5,9 +5,23 @@ import { evaluateBatteryPolicy, type BatteryState, type BatteryPolicyResult } fr
 import { useLuminaStore } from "@/hooks/use-lumina-store";
 import { toast } from "sonner";
 
+interface BatteryManagerLike extends EventTarget {
+  level: number;
+  charging: boolean;
+}
+
+type NavigatorWithBattery = Navigator & {
+  getBattery?: () => Promise<BatteryManagerLike>;
+};
+
 export function useBatteryGuardian() {
   const { setRagPaused } = useLuminaStore();
-  const [batteryState, setBatteryState] = useState<BatteryState>({ level: 100, isCharging: true });
+  const [batteryState, setBatteryState] = useState<BatteryState>(() => {
+    if (typeof navigator !== "undefined" && !("getBattery" in navigator)) {
+      return { level: 78, isCharging: false };
+    }
+    return { level: 100, isCharging: true };
+  });
   const [policy, setPolicy] = useState<BatteryPolicyResult>({
     status: "normal",
     shouldPauseRag: false,
@@ -53,13 +67,24 @@ export function useBatteryGuardian() {
     if (state.isCharging || state.level > 15) {
       finalSyncTriggered.current = false;
     }
-  }, []);
+  }, [setRagPaused]);
 
   useEffect(() => {
     if (isSimulated) return;
+    const nav = typeof navigator !== "undefined" ? (navigator as NavigatorWithBattery) : null;
+    if (!nav || typeof nav.getBattery !== "function") {
+      return;
+    }
 
-    if (typeof navigator !== "undefined" && "getBattery" in navigator) {
-      (navigator as any).getBattery().then((battery: any) => {
+    let cancelled = false;
+    let batteryRef: BatteryManagerLike | null = null;
+    let listener: (() => void) | null = null;
+
+    nav
+      .getBattery()
+      .then((battery) => {
+        if (cancelled) return;
+        batteryRef = battery;
         const updateState = () => {
           const nextState: BatteryState = {
             level: Math.round(battery.level * 100),
@@ -68,23 +93,24 @@ export function useBatteryGuardian() {
           setBatteryState(nextState);
           applyPolicy(nextState);
         };
-
+        listener = updateState;
         updateState();
         battery.addEventListener("levelchange", updateState);
         battery.addEventListener("chargingchange", updateState);
-
-        return () => {
-          battery.removeEventListener("levelchange", updateState);
-          battery.removeEventListener("chargingchange", updateState);
-        };
-      }).catch(() => {
-        // Fallback default state
-        setBatteryState({ level: 82, isCharging: false });
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setBatteryState({ level: 82, isCharging: false });
+        }
       });
-    } else {
-      // Browser doesn't support getBattery
-      setBatteryState({ level: 78, isCharging: false });
-    }
+
+    return () => {
+      cancelled = true;
+      if (batteryRef && listener) {
+        batteryRef.removeEventListener("levelchange", listener);
+        batteryRef.removeEventListener("chargingchange", listener);
+      }
+    };
   }, [isSimulated, applyPolicy]);
 
   const simulateBattery = (level: number, isCharging: boolean) => {

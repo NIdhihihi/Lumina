@@ -41,5 +41,10 @@ yarn-error.log*
 .vscode/
 scratch/
 
+# runtime data (seeded automatically from data/*.sample.json)
+/data/*.json
+/data/.*.tmp
+!/data/*.sample.json
+
 # legacy
 .lumina-data

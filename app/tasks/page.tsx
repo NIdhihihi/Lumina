@@ -259,7 +259,9 @@ export default function TasksPage() {
                   <label className="font-semibold">Category / Column</label>
                   <Select
                     value={newTask.status}
-                    onValueChange={(val) => setNewTask({ ...newTask, status: val as any })}
+                    onValueChange={(val) =>
+                      setNewTask({ ...newTask, status: val as "want_to_do" | "doing" | "done" })
+                    }
                   >
                     <SelectTrigger className="h-8 text-xs">
                       <SelectValue />
@@ -276,7 +278,7 @@ export default function TasksPage() {
                   <label className="font-semibold">Priority</label>
                   <Select
                     value={newTask.priority}
-                    onValueChange={(val) => setNewTask({ ...newTask, priority: val as any })}
+                    onValueChange={(val) => setNewTask({ ...newTask, priority: val as Task["priority"] })}
                   >
                     <SelectTrigger className="h-8 text-xs">
                       <SelectValue />

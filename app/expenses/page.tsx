@@ -308,7 +308,7 @@ export default function ExpensesPage() {
                       <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
                     ))}
                   </Pie>
-                  <Tooltip formatter={(value: any) => `₹${value}`} />
+                  <Tooltip formatter={(value) => `₹${value ?? 0}`} />
                   <Legend wrapperStyle={{ fontSize: 11 }} />
                 </PieChart>
               </ResponsiveContainer>

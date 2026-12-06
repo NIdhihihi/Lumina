@@ -25,7 +25,7 @@ export async function extractPagesFromPDF(file: File): Promise<ExtractedPage[]> 
     const page = await pdfDoc.getPage(pageNum);
     const content = await page.getTextContent();
     const strings = content.items
-      .map((item: any) => ("str" in item ? item.str : ""))
+      .map((item) => ("str" in item && typeof item.str === "string" ? item.str : ""))
       .filter(Boolean);
     const text = strings.join(" ").trim();
     if (text) {

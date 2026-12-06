@@ -72,8 +72,8 @@ export function TextbookUploadDialog({ onSuccess }: TextbookUploadDialogProps) {
       setExtractedPages(pages);
       setProgress(100);
       toast.success(`Extracted ${pages.length} page(s) on-device from ${selected.name}`);
-    } catch (err: any) {
-      toast.error(err?.message || "Failed to parse PDF on device.");
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Failed to parse PDF on device.");
     } finally {
       setIsProcessing(false);
     }
@@ -106,8 +106,8 @@ export function TextbookUploadDialog({ onSuccess }: TextbookUploadDialogProps) {
       setOpen(false);
       resetState();
       onSuccess();
-    } catch (err: any) {
-      toast.error(err?.message || "Error saving textbook note.");
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Error saving textbook note.");
     } finally {
       setIsProcessing(false);
     }
@@ -132,8 +132,8 @@ export function TextbookUploadDialog({ onSuccess }: TextbookUploadDialogProps) {
       setOpen(false);
       resetState();
       onSuccess();
-    } catch (err: any) {
-      toast.error(err?.message || "Error saving sample.");
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Error saving sample.");
     } finally {
       setIsProcessing(false);
     }

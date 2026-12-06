@@ -64,8 +64,16 @@ export async function openPetPipWindow(): Promise<Window | null> {
     return pipWindow;
   }
 
+  type DocumentPiPWindow = Window & {
+    documentPictureInPicture?: {
+      requestWindow: (opts: { width: number; height: number }) => Promise<Window>;
+    };
+  };
+
   try {
-    const pipWin = await (window as any).documentPictureInPicture.requestWindow({
+    const pipApi = (window as DocumentPiPWindow).documentPictureInPicture;
+    if (!pipApi) return null;
+    const pipWin = await pipApi.requestWindow({
       width: 220,
       height: 185,
     });

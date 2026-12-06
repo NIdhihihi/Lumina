@@ -102,7 +102,13 @@ export async function POST(request: Request) {
     }
 
     // 1. Update sync.json with new deadlines & recalculate stress meter
-    const existingSync = readJSON<any>("sync.json", { emails: [], scannedDeadlines: [] });
+    interface SyncFileState {
+      emails: unknown[];
+      scannedDeadlines: ScannedDeadline[];
+      stressSummary?: unknown;
+      lastSynced?: string;
+    }
+    const existingSync = readJSON<SyncFileState>("sync.json", { emails: [], scannedDeadlines: [] });
     const existingDeadlines: ScannedDeadline[] = existingSync.scannedDeadlines || [];
     const mergedDeadlines = [
       ...existingDeadlines.filter((d) => !deadlines.some((n) => n.emailId === d.emailId)),

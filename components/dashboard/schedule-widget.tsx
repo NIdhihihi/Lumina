@@ -15,10 +15,10 @@ export function ScheduleWidget({ className }: { className?: string }) {
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
-    setMounted(true);
-    fetchTimetable();
-    fetchAttendance();
-  }, []);
+    queueMicrotask(() => setMounted(true));
+    void fetchTimetable();
+    void fetchAttendance();
+  }, [fetchTimetable, fetchAttendance]);
 
   const todayDay = new Date().getDay() as 0 | 1 | 2 | 3 | 4 | 5 | 6;
   const now = new Date();
@@ -74,7 +74,7 @@ export function ScheduleWidget({ className }: { className?: string }) {
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <Calendar className="h-5 w-5 text-primary" />
-            Today's Schedule
+            Today&apos;s Schedule
           </CardTitle>
         </CardHeader>
         <CardContent>
@@ -92,7 +92,7 @@ export function ScheduleWidget({ className }: { className?: string }) {
       <CardHeader className="flex flex-row items-center justify-between pb-3">
         <CardTitle className="flex items-center gap-2 text-base font-semibold">
           <Calendar className="h-5 w-5 text-primary" />
-          Today's Schedule ({todayName})
+          Today&apos;s Schedule ({todayName})
         </CardTitle>
         <Link href="/attendance">
           <Button variant="ghost" size="sm" className="text-xs">

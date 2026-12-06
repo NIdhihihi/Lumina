@@ -42,10 +42,17 @@ export interface WireConnection {
   label?: string;
 }
 
+export interface WhiteboardPinPayload {
+  gates: GateNode[];
+  pinnedAt: string;
+  pinnedBy: string;
+  title: string;
+}
+
 interface WhiteboardProps {
   initialGates?: GateNode[];
   serverVersion?: number;
-  onPinToChat: (circuitData: any, baseVersion: number) => Promise<BoardSaveResult>;
+  onPinToChat: (circuitData: WhiteboardPinPayload, baseVersion: number) => Promise<BoardSaveResult>;
   currentUser?: string;
 }
 
@@ -83,6 +90,7 @@ export function Whiteboard({
   const [selectedGate, setSelectedGate] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const isSavingRef = useRef(false);
+  const gateCounterRef = useRef(0);
 
   const applyServerGates = (incoming: GateNode[], ver: number) => {
     const validIds = new Set(incoming.map((g) => g.id));
@@ -99,21 +107,27 @@ export function Whiteboard({
     if (!isDirtyRef.current && !isSaving && !isSavingRef.current && !hasConflictRef.current) {
       baseVersionRef.current = serverVersion;
       if (initialGates !== undefined) {
-        const validIds = new Set(initialGates.map((g) => g.id));
-        setGates(initialGates);
-        setSelectedGate((sel) => (sel && validIds.has(sel) ? sel : null));
-        setDraggingId(null);
+        queueMicrotask(() => {
+          if (!isDirtyRef.current && !isSavingRef.current && !hasConflictRef.current) {
+            const validIds = new Set(initialGates.map((g) => g.id));
+            setGates(initialGates);
+            setSelectedGate((sel) => (sel && validIds.has(sel) ? sel : null));
+            setDraggingId(null);
+          }
+        });
       }
     }
   }, [initialGates, serverVersion, isSaving]);
 
   const handleAddGate = (type: GateNode["type"], color: string) => {
     if (isSavingRef.current) return;
+    gateCounterRef.current += 1;
+    const seq = gateCounterRef.current;
     const newGate: GateNode = {
-      id: `gate-${Date.now()}`,
+      id: `gate-${seq}-${gates.length}`,
       type,
-      x: 180 + Math.random() * 60,
-      y: 120 + Math.random() * 60,
+      x: 180 + ((seq * 23) % 60),
+      y: 120 + ((seq * 31) % 60),
       label: `${type} Gate`,
       color,
     };

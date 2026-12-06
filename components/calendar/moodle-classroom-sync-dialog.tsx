@@ -115,7 +115,11 @@ export function MoodleClassroomSyncDialog({
           </DialogDescription>
         </DialogHeader>
 
-        <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as any)} className="w-full">
+        <Tabs
+          value={activeTab}
+          onValueChange={(v) => setActiveTab(v as "moodle" | "classroom")}
+          className="w-full"
+        >
           <TabsList className="grid grid-cols-2 w-full mb-3">
             <TabsTrigger value="moodle" className="text-xs flex items-center gap-1.5">
               <GraduationCap className="w-3.5 h-3.5" /> College Moodle (iCal)

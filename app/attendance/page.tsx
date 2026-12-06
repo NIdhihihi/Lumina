@@ -11,6 +11,7 @@ import { useLuminaStore } from "@/hooks/use-lumina-store";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { TimetableUploadDialog } from "@/components/attendance/timetable-upload-dialog";
+import type { Subject } from "@/lib/types";
 
 export default function AttendancePage() {
   const { attendance, fetchAttendance, fetchTimetable } = useLuminaStore();
@@ -41,7 +42,7 @@ export default function AttendancePage() {
     }
   };
 
-  const updateAttendance = async (subject: any, attendedInc: number, totalInc: number) => {
+  const updateAttendance = async (subject: Subject, attendedInc: number, totalInc: number) => {
     const updated = {
       ...subject,
       attended: Math.max(0, subject.attended + attendedInc),

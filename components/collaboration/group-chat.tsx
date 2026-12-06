@@ -16,6 +16,7 @@ import {
   ExternalLink 
 } from "lucide-react";
 import { toast } from "sonner";
+import type { PasteboardSnippet } from "./pasteboard";
 
 export interface ChatMessage {
   id: string;
@@ -30,7 +31,7 @@ export interface ChatMessage {
 
 interface GroupChatProps {
   messages: ChatMessage[];
-  pinnedSnippet: any;
+  pinnedSnippet: PasteboardSnippet | null;
   onSendMessage: (content: string, senderName: string, avatar: string) => void;
   onSelectTab: (tab: "chat" | "whiteboard" | "pasteboard") => void;
   currentUser: string;
@@ -159,7 +160,13 @@ export function GroupChat({
                   {/* Attached Pinned Item Card in Chat */}
                   {msg.pinnedType && (
                     <div
-                      onClick={() => onSelectTab(msg.pinnedType as any)}
+                      onClick={() => {
+                        if (msg.pinnedType === "whiteboard") {
+                          onSelectTab("whiteboard");
+                        } else if (msg.pinnedType === "code") {
+                          onSelectTab("pasteboard");
+                        }
+                      }}
                       className={`mt-2 p-2 rounded-lg border cursor-pointer flex items-center justify-between gap-2 text-[11px] transition-colors ${
                         isMe ? "bg-black/20 border-white/20 hover:bg-black/30" : "bg-card border-border hover:bg-accent"
                       }`}

@@ -90,7 +90,11 @@ export function Pasteboard({
     if (!isDirtyRef.current && !isSaving && !isSavingRef.current && !hasConflictRef.current) {
       baseVersionRef.current = serverVersion;
       if (initialSnippet !== undefined) {
-        setSnippet(initialSnippet ?? createDefaultSnippet(currentUser));
+        queueMicrotask(() => {
+          if (!isDirtyRef.current && !isSavingRef.current && !hasConflictRef.current) {
+            setSnippet(initialSnippet ?? createDefaultSnippet(currentUser));
+          }
+        });
       }
     }
   }, [initialSnippet, serverVersion, currentUser, isSaving]);

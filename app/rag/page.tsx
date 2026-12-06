@@ -56,21 +56,6 @@ function AIChatContent() {
     setShowScrollBottom(!isNearBottom);
   };
 
-  useEffect(() => {
-    const promptParam = searchParams.get("prompt");
-    if (promptParam && !initialPromptSent.current) {
-      initialPromptSent.current = true;
-      handleSend(promptParam);
-    }
-  }, [searchParams]);
-
-  // Only scroll down automatically if the user is already near the bottom
-  useEffect(() => {
-    if (!userScrolledUp.current) {
-      scrollToBottom(false);
-    }
-  }, [chatHistory, isLoading]);
-
   const handleSend = async (value?: string) => {
     const prompt = (value ?? input).trim();
     if (!prompt || isLoading) return;
@@ -110,6 +95,23 @@ function AIChatContent() {
       setIsLoading(false);
     }
   };
+
+  useEffect(() => {
+    const promptParam = searchParams.get("prompt");
+    if (promptParam && !initialPromptSent.current) {
+      initialPromptSent.current = true;
+      queueMicrotask(() => {
+        void handleSend(promptParam);
+      });
+    }
+  }, [searchParams]);
+
+  // Only scroll down automatically if the user is already near the bottom
+  useEffect(() => {
+    if (!userScrolledUp.current) {
+      scrollToBottom(false);
+    }
+  }, [chatHistory, isLoading]);
 
   const latestRecommendation = [...safeChatHistory]
     .reverse()
@@ -205,7 +207,7 @@ function AIChatContent() {
 
                     {chat.taskPriorities?.length ? (
                       <div className="mt-2 space-y-2">
-                        {chat.taskPriorities.map((task: any) => (
+                        {chat.taskPriorities.map((task) => (
                           <div key={task.taskId} className="rounded-md border bg-background px-3 py-2 text-xs">
                             <div className="font-medium text-foreground">{task.title}</div>
                             <div className="text-muted-foreground mt-0.5">{task.reason}</div>

@@ -1,5 +1,3 @@
-import type { ClassSession } from "@/lib/types";
-
 export interface ParsedTimetableEntry {
   id: string;
   subjectName: string;
@@ -70,7 +68,7 @@ export async function extractTextFromPDF(file: File): Promise<string> {
     const page = await pdfDoc.getPage(pageNum);
     const content = await page.getTextContent();
     const strings = content.items
-      .map((item: any) => ("str" in item ? item.str : ""))
+      .map((item) => ("str" in item && typeof item.str === "string" ? item.str : ""))
       .filter(Boolean);
     fullText += strings.join(" ") + "\n";
   }

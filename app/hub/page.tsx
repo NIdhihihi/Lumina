@@ -6,7 +6,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { GroupChat, type ChatMessage } from "@/components/collaboration/group-chat";
-import { Whiteboard, type GateNode } from "@/components/collaboration/whiteboard";
+import { Whiteboard, type GateNode, type WhiteboardPinPayload } from "@/components/collaboration/whiteboard";
 import { Pasteboard, type PasteboardSnippet } from "@/components/collaboration/pasteboard";
 import { useLuminaStore } from "@/hooks/use-lumina-store";
 import { toast } from "sonner";
@@ -30,7 +30,9 @@ export default function DiscussionHubPage() {
   const [loadError, setLoadError] = useState(false);
 
   const activeTabRef = useRef(activeTab);
-  activeTabRef.current = activeTab;
+  useEffect(() => {
+    activeTabRef.current = activeTab;
+  }, [activeTab]);
   const latestWbVersionRef = useRef<number>(0);
   const latestPbVersionRef = useRef<number>(0);
   const loadRequestIdRef = useRef(0);
@@ -133,7 +135,9 @@ export default function DiscussionHubPage() {
   };
 
   useEffect(() => {
-    loadCollaborationState();
+    queueMicrotask(() => {
+      void loadCollaborationState();
+    });
   }, []);
 
   const handleSendMessage = async (content: string, senderName: string, avatar: string) => {
@@ -350,7 +354,10 @@ export default function DiscussionHubPage() {
     }
   };
 
-  const handlePinCircuit = async (circuitData: any, baseVersion: number): Promise<BoardSaveResult> => {
+  const handlePinCircuit = async (
+    circuitData: WhiteboardPinPayload,
+    baseVersion: number
+  ): Promise<BoardSaveResult> => {
     const chatAnnouncement = {
       senderId: currentUser.toLowerCase(),
       senderName: currentUser,
@@ -454,7 +461,11 @@ export default function DiscussionHubPage() {
         </div>
       </div>
 
-      <Tabs value={activeTab} onValueChange={(val) => setActiveTab(val as any)} className="space-y-4">
+      <Tabs
+        value={activeTab}
+        onValueChange={(val) => setActiveTab(val as "chat" | "whiteboard" | "pasteboard")}
+        className="space-y-4"
+      >
         <TabsList className="grid w-full grid-cols-3 max-w-lg">
           <TabsTrigger value="chat" className="flex items-center gap-2">
             <MessageSquare className="w-4 h-4" /> Discussion Chat

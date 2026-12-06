@@ -17,7 +17,9 @@ import {
 function playWebAudioSound(type: "slap" | "chime") {
   if (typeof window === "undefined") return;
   try {
-    const AudioContextClass = window.AudioContext || (window as any).webkitAudioContext;
+    type WebkitAudioWindow = Window & { webkitAudioContext?: typeof AudioContext };
+    const AudioContextClass =
+      window.AudioContext || (window as WebkitAudioWindow).webkitAudioContext;
     if (!AudioContextClass) return;
     const ctx = new AudioContextClass();
 
@@ -170,6 +172,21 @@ export function FocusPetCompanion() {
     }
   }, [isScreenShaking]);
 
+  // Draggable handlers declared before effect
+  const handleMouseMove = (e: MouseEvent) => {
+    if (!isDragging) return;
+    const dx = e.clientX - dragStartRef.current.x;
+    const dy = e.clientY - dragStartRef.current.y;
+    setPosition({
+      x: dragStartRef.current.posX + dx,
+      y: dragStartRef.current.posY + dy,
+    });
+  };
+
+  const handleMouseUp = () => {
+    setIsDragging(false);
+  };
+
   // 5. Draggable Mouse Listeners
   useEffect(() => {
     if (isDragging) {
@@ -185,7 +202,7 @@ export function FocusPetCompanion() {
   // 6. Speech Bubble Auto-Hide (keep speech visible for 5s after each update)
   useEffect(() => {
     if (petSpeech) {
-      setShowSpeech(true);
+      queueMicrotask(() => setShowSpeech(true));
       if (speechTimeoutRef.current) clearTimeout(speechTimeoutRef.current);
       speechTimeoutRef.current = setTimeout(() => {
         setShowSpeech(false);
@@ -206,20 +223,6 @@ export function FocusPetCompanion() {
       posX: position.x,
       posY: position.y,
     };
-  };
-
-  const handleMouseMove = (e: MouseEvent) => {
-    if (!isDragging) return;
-    const dx = e.clientX - dragStartRef.current.x;
-    const dy = e.clientY - dragStartRef.current.y;
-    setPosition({
-      x: dragStartRef.current.posX + dx,
-      y: dragStartRef.current.posY + dy,
-    });
-  };
-
-  const handleMouseUp = () => {
-    setIsDragging(false);
   };
 
   const handlePoke = () => {

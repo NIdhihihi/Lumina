@@ -6,7 +6,7 @@ const nextConfig = {
     root: path.resolve('.'),
   },
   typescript: {
-    ignoreBuildErrors: true,
+    ignoreBuildErrors: false,
   },
   images: {
     unoptimized: true,
