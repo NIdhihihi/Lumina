@@ -4,13 +4,11 @@ const INTENT_RULES: { intent: CopilotIntent; patterns: RegExp[] }[] = [
   {
     intent: "attendance",
     patterns: [
-      /\battendance\b/i,
       /\bbunk(s)?\b/i,
       /\bmiss(ing|)\b.*\b(class|lecture|session)\b/i,
       /\bcan i skip\b/i,
       /\bsafe to miss\b/i,
-      /\bpresent\b/i,
-      /\babsent\b/i,
+      /\b(my|check|current|projected)\b.*\battendance\b/i,
     ],
   },
   {
@@ -22,6 +20,14 @@ const INTENT_RULES: { intent: CopilotIntent; patterns: RegExp[] }[] = [
       /\baccording to (the|my)\b/i,
       /\b(pumping lemma|automata|k-map|karnaugh|boolean|logic gate|dfa|nfa|regular language)\b/i,
       /\bexplain\b/i,
+    ],
+  },
+  {
+    intent: "attendance",
+    patterns: [
+      /\battendance\b/i,
+      /\bpresent\b/i,
+      /\babsent\b/i,
     ],
   },
   {

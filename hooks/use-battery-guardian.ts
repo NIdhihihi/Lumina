@@ -16,11 +16,9 @@ type NavigatorWithBattery = Navigator & {
 
 export function useBatteryGuardian() {
   const { setRagPaused } = useLuminaStore();
-  const [batteryState, setBatteryState] = useState<BatteryState>(() => {
-    if (typeof navigator !== "undefined" && !("getBattery" in navigator)) {
-      return { level: 78, isCharging: false };
-    }
-    return { level: 100, isCharging: true };
+  const [batteryState, setBatteryState] = useState<BatteryState>({
+    level: 100,
+    isCharging: true,
   });
   const [policy, setPolicy] = useState<BatteryPolicyResult>({
     status: "normal",
@@ -73,7 +71,10 @@ export function useBatteryGuardian() {
     if (isSimulated) return;
     const nav = typeof navigator !== "undefined" ? (navigator as NavigatorWithBattery) : null;
     if (!nav || typeof nav.getBattery !== "function") {
-      return;
+      const timer = window.setTimeout(() => {
+        setBatteryState({ level: 78, isCharging: false });
+      }, 0);
+      return () => window.clearTimeout(timer);
     }
 
     let cancelled = false;

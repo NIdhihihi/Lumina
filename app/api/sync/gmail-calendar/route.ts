@@ -1,13 +1,31 @@
+import crypto from "node:crypto";
 import { NextResponse } from "next/server";
+import { z } from "zod";
 import { readJSON, writeJSON } from "@/server/db";
 import { scanEmailBatch, type AcademicEmail } from "@/lib/sync/scanner";
 import { calculateDailyStress } from "@/lib/sync/stress-meter";
+import { guardMutationRequest, guardReadRequest } from "@/lib/security/api-auth";
 import type { Exam, Task, ClassSession } from "@/lib/types";
 
 export const runtime = "nodejs";
 const FILENAME = "sync.json";
+const MAX_EMAILS = 200;
 
-export async function GET() {
+const newEmailSchema = z.object({
+  source: z.enum(["gmail", "moodle"]).default("moodle"),
+  sender: z.string().trim().min(1).max(200).default("moodle_notifications@university.edu"),
+  subject: z.string().trim().min(1).max(300),
+  snippet: z.string().max(2000).default(""),
+});
+
+const gmailCalendarPostSchema = z.object({
+  newEmail: newEmailSchema.optional(),
+});
+
+export async function GET(request: Request) {
+  const denied = guardReadRequest(request);
+  if (denied) return denied;
+
   const syncData = readJSON<{ lastSynced: string; emails: AcademicEmail[] }>(FILENAME, {
     lastSynced: new Date().toISOString(),
     emails: [],
@@ -36,31 +54,48 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
+  const denied = guardMutationRequest(request, { expectJson: false });
+  if (denied) return denied;
+
   try {
     const syncData = readJSON<{ lastSynced: string; emails: AcademicEmail[] }>(FILENAME, {
       lastSynced: new Date().toISOString(),
       emails: [],
     });
 
-    const body = await request.json().catch(() => ({}));
+    const rawText = await request.text();
+    let parsedBody: z.infer<typeof gmailCalendarPostSchema> = {};
+    if (rawText.trim()) {
+      let jsonBody: unknown;
+      try {
+        jsonBody = JSON.parse(rawText);
+      } catch {
+        return NextResponse.json({ error: "Invalid JSON body." }, { status: 400 });
+      }
+      const parsed = gmailCalendarPostSchema.safeParse(jsonBody);
+      if (!parsed.success) {
+        return NextResponse.json({ error: "Invalid email scan payload." }, { status: 400 });
+      }
+      parsedBody = parsed.data;
+    }
 
-    // If new email provided in request
-    if (body.newEmail) {
-      syncData.emails.unshift({
-        ...body.newEmail,
-        id: `mail-${Date.now()}`,
+    const nextEmails = [...syncData.emails];
+    if (parsedBody.newEmail) {
+      nextEmails.unshift({
+        id: `mail-${crypto.randomUUID()}`,
+        source: parsedBody.newEmail.source,
+        sender: parsedBody.newEmail.sender,
+        subject: parsedBody.newEmail.subject,
+        snippet: parsedBody.newEmail.snippet,
         receivedAt: new Date().toISOString(),
       });
     }
 
-    syncData.lastSynced = new Date().toISOString();
-    writeJSON(FILENAME, syncData);
-
+    const boundedEmails = nextEmails.slice(0, MAX_EMAILS);
+    const scannedDeadlines = scanEmailBatch(boundedEmails);
     const exams = readJSON<Exam[]>("exams.json", []);
     const tasks = readJSON<Task[]>("tasks.json", []);
     const timetable = readJSON<ClassSession[]>("timetable.json", []);
-
-    const scannedDeadlines = scanEmailBatch(syncData.emails);
     const stressSummary = calculateDailyStress(
       new Date(),
       30,
@@ -70,15 +105,17 @@ export async function POST(request: Request) {
       timetable
     );
 
+    const lastSynced = new Date().toISOString();
+    writeJSON(FILENAME, { lastSynced, emails: boundedEmails });
+
     return NextResponse.json({
       success: true,
-      lastSynced: syncData.lastSynced,
-      emails: syncData.emails,
+      lastSynced,
+      emails: boundedEmails,
       scannedDeadlines,
       stressSummary,
     });
-  } catch (err: unknown) {
-    const msg = err instanceof Error ? err.message : "Sync failed";
-    return NextResponse.json({ error: msg }, { status: 500 });
+  } catch {
+    return NextResponse.json({ error: "Failed to scan academic deadlines." }, { status: 500 });
   }
 }

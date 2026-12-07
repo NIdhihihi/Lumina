@@ -35,6 +35,9 @@ function playWebAudioSound(type: "slap" | "chime") {
       gain.connect(ctx.destination);
       osc.start();
       osc.stop(ctx.currentTime + 0.15);
+      setTimeout(() => {
+        void ctx.close().catch(() => {});
+      }, 400);
     } else if (type === "chime") {
       const freqs = [523.25, 659.25, 783.99]; // C5, E5, G5
       freqs.forEach((f, i) => {
@@ -49,6 +52,9 @@ function playWebAudioSound(type: "slap" | "chime") {
         osc.start(ctx.currentTime + i * 0.08);
         osc.stop(ctx.currentTime + i * 0.08 + 0.4);
       });
+      setTimeout(() => {
+        void ctx.close().catch(() => {});
+      }, 900);
     }
   } catch {
     // Ignore audio permission/disabled issues
@@ -76,6 +82,7 @@ export function FocusPetCompanion() {
 
   const dragStartRef = useRef<{ x: number; y: number; posX: number; posY: number }>({ x: 0, y: 0, posX: 0, posY: 0 });
   const speechTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const completeTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
   const { isActive, timeLeft, totalDuration, petMood, petSpeech, isPetEnabled } = focusSession;
 
@@ -86,14 +93,21 @@ export function FocusPetCompanion() {
 
   // 1. Live Countdown Timer Loop
   useEffect(() => {
-    if (!isActive) return;
+    if (!isActive) {
+      if (completeTimeoutRef.current) {
+        clearTimeout(completeTimeoutRef.current);
+        completeTimeoutRef.current = null;
+      }
+      return;
+    }
 
     const timer = setInterval(() => {
-      if (timeLeft > 1) {
-        updateFocusTimeLeft(timeLeft - 1);
+      const currentLeft = useLuminaStore.getState().focusSession.timeLeft;
+      if (currentLeft > 1) {
+        updateFocusTimeLeft(currentLeft - 1);
 
         // Praise every 5 minutes (300 seconds)
-        if ((totalDuration - timeLeft) > 0 && (totalDuration - timeLeft) % 300 === 0) {
+        if ((totalDuration - currentLeft) > 0 && (totalDuration - currentLeft) % 300 === 0) {
           const praise = getPetReaction("long_focus");
           setPetMood(praise.mood, praise.speech);
           setShowSpeech(true);
@@ -106,14 +120,21 @@ export function FocusPetCompanion() {
         setPetMood(celeb.mood, celeb.speech);
         setShowSpeech(true);
         if (soundEnabled) playWebAudioSound("chime");
-        setTimeout(() => {
+        if (completeTimeoutRef.current) clearTimeout(completeTimeoutRef.current);
+        completeTimeoutRef.current = setTimeout(() => {
           stopFocus();
         }, 5000);
       }
     }, 1000);
 
-    return () => clearInterval(timer);
-  }, [isActive, timeLeft, totalDuration, updateFocusTimeLeft, setPetMood, stopFocus, soundEnabled]);
+    return () => {
+      clearInterval(timer);
+      if (completeTimeoutRef.current) {
+        clearTimeout(completeTimeoutRef.current);
+        completeTimeoutRef.current = null;
+      }
+    };
+  }, [isActive, totalDuration, updateFocusTimeLeft, setPetMood, stopFocus, soundEnabled]);
 
   // 2. Global Tab/Window Unfocus Detection (Direct comic slap on the mascot)
   useEffect(() => {

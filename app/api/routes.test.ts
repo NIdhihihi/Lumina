@@ -4,8 +4,11 @@ import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { POST as resetPost } from "@/app/api/reset/route";
 import { POST as moodlePost } from "@/app/api/sync/moodle/route";
-import { POST as chatPost } from "@/app/api/ai/chat/route";
+import { GET as chatGet, POST as chatPost } from "@/app/api/ai/chat/route";
 import { GET as collabGet, POST as collabPost } from "@/app/api/collaboration/route";
+import { GET as expensesGet, POST as expensesPost } from "@/app/api/expenses/route";
+import { POST as examsPost } from "@/app/api/exams/route";
+import { POST as gmailSyncPost } from "@/app/api/sync/gmail-calendar/route";
 import { resetRateLimitStoreForTests } from "@/lib/security/api-auth";
 import { readJSON, writeJSON } from "@/server/db";
 
@@ -229,7 +232,9 @@ describe("POST /api/ai/chat", () => {
 
 describe("/api/collaboration", () => {
   it("validates schemas, tracks independent board versions, rejects stale writes, and replays mutation receipts", async () => {
-    const initial = await (await collabGet()).json() as {
+    const initial = (await (
+      await collabGet(new Request("http://localhost/api/collaboration"))
+    ).json()) as {
       whiteboardVersion: number;
       pasteboardVersion: number;
     };
@@ -304,7 +309,145 @@ describe("/api/collaboration", () => {
     const replayJson = (await replayRes.json()) as { whiteboardVersion: number };
     expect(replayJson.whiteboardVersion).toBe(2);
 
-    const stateAfter = await (await collabGet()).json() as { messages: unknown[] };
+    const stateAfter = (await (
+      await collabGet(new Request("http://localhost/api/collaboration"))
+    ).json()) as { messages: unknown[] };
     expect(stateAfter.messages).toHaveLength(1);
+  });
+});
+
+describe("Audit Security & Reliability Hardening", () => {
+  it("blocks cross-origin and non-JSON CSRF mutation requests and enforces prod workspace auth", async () => {
+    const crossOriginReq = new Request("http://localhost/api/expenses", {
+      method: "POST",
+      headers: {
+        host: "localhost:3000",
+        origin: "https://evil.example",
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ description: "Coffee", amount: 50 }),
+    });
+    expect((await expensesPost(crossOriginReq)).status).toBe(403);
+
+    const textPlainReq = new Request("http://localhost/api/expenses", {
+      method: "POST",
+      headers: { "Content-Type": "text/plain" },
+      body: JSON.stringify({ description: "Coffee", amount: 50 }),
+    });
+    expect((await expensesPost(textPlainReq)).status).toBe(415);
+
+    vi.stubEnv("NODE_ENV", "production");
+    expect((await expensesGet(new Request("http://localhost/api/expenses"))).status).toBe(403);
+    expect((await chatGet(new Request("http://localhost/api/ai/chat"))).status).toBe(403);
+  });
+
+  it("validates expense/exam schemas, bounds scanner day offsets, preserves task status, and refuses corrupt JSON wipes", async () => {
+    const badExpense = await expensesPost(
+      new Request("http://localhost/api/expenses", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ description: "Lunch", amount: "not-a-number" }),
+      })
+    );
+    expect(badExpense.status).toBe(400);
+
+    const titleExpense = await expensesPost(
+      new Request("http://localhost/api/expenses", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ title: "Iced Coffee", amount: 80, category: "Food", type: "bad" }),
+      })
+    );
+    expect(titleExpense.status).toBe(200);
+    const savedExp = (await titleExpense.json()) as { description: string };
+    expect(savedExp.description).toBe("Iced Coffee");
+
+    const badExam = await examsPost(
+      new Request("http://localhost/api/exams", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ subjectId: "sub-1", title: "Midterm", date: "not-a-date" }),
+      })
+    );
+    expect(badExam.status).toBe(400);
+
+    // Poison-pill date phrase does not crash scanner with RangeError
+    const poisonSync = await gmailSyncPost(
+      new Request("http://localhost/api/sync/gmail-calendar", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          newEmail: {
+            source: "moodle",
+            subject: "Exam schedule",
+            snippet: "Final exam in 999999999999 days",
+          },
+        }),
+      })
+    );
+    expect(poisonSync.status).toBe(200);
+
+    // Moodle re-sync preserves existing task status
+    const validIcs = [
+      "BEGIN:VCALENDAR",
+      "VERSION:2.0",
+      "BEGIN:VEVENT",
+      "UID:lab-42@moodle",
+      "SUMMARY:CS301 Lab 4",
+      "DTSTART:20261215T100000Z",
+      "END:VEVENT",
+      "END:VCALENDAR",
+    ].join("\r\n");
+
+    await moodlePost(
+      new Request("http://localhost/api/sync/moodle", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "sync_moodle_text", icalText: validIcs }),
+      })
+    );
+    const tasksAfterFirst = readJSON<Array<{ id: string; status: string }>>("tasks.json", []);
+    expect(tasksAfterFirst).toHaveLength(1);
+    writeJSON("tasks.json", [{ ...tasksAfterFirst[0], status: "doing" }]);
+
+    await moodlePost(
+      new Request("http://localhost/api/sync/moodle", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "sync_moodle_text", icalText: validIcs }),
+      })
+    );
+    const tasksAfterResync = readJSON<Array<{ id: string; status: string }>>("tasks.json", []);
+    expect(tasksAfterResync[0]?.status).toBe("doing");
+
+    // Corrupt JSON on disk throws instead of returning [] silently
+    fs.writeFileSync(path.join(tmpDir, "notes.json"), "{corrupt-json", "utf-8");
+    expect(() => readJSON("notes.json", [])).toThrow();
+  });
+
+  it("routes attendance policy questions to document RAG and summarizes workspace offline", async () => {
+    const policyRes = await chatPost(
+      new Request("http://localhost/api/ai/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-real-ip": "198.51.100.77" },
+        body: JSON.stringify({ prompt: "What is the 75% attendance policy for exams?" }),
+      })
+    );
+    expect(policyRes.status).toBe(200);
+    const policyData = (await policyRes.json()) as { intent: string; response: string };
+    expect(policyData.intent).toBe("document");
+    expect(policyData.response).not.toContain("not found in your attendance records");
+
+    const summaryRes = await chatPost(
+      new Request("http://localhost/api/ai/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-real-ip": "198.51.100.78" },
+        body: JSON.stringify({ prompt: "Summarize my current tasks and subjects" }),
+      })
+    );
+    expect(summaryRes.status).toBe(200);
+    const summaryData = (await summaryRes.json()) as { intent: string; response: string };
+    expect(summaryData.intent).toBe("general");
+    expect(summaryData.response).toContain("Workspace Summary");
   });
 });

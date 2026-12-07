@@ -2,37 +2,39 @@ import crypto from "node:crypto";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { readJSON, writeJSON } from "@/server/db";
+import { guardMutationRequest, guardReadRequest } from "@/lib/security/api-auth";
 
 export const runtime = "nodejs";
 const FILENAME = "collaboration.json";
+const MAX_MESSAGES = 500;
 
 const gateNodeSchema = z.object({
-  id: z.string().min(1),
+  id: z.string().min(1).max(128),
   type: z.enum(["AND", "OR", "NOT", "XOR", "NAND"]),
   x: z.number().finite(),
   y: z.number().finite(),
-  label: z.string(),
-  color: z.string().min(1),
+  label: z.string().max(200),
+  color: z.string().min(1).max(32),
 });
 
 const pasteboardSnippetSchema = z.object({
-  id: z.string().min(1),
-  title: z.string(),
-  language: z.string().min(1),
-  code: z.string(),
-  lastEditedBy: z.string().min(1),
-  updatedAt: z.string().optional(),
+  id: z.string().min(1).max(128),
+  title: z.string().max(200),
+  language: z.string().min(1).max(40),
+  code: z.string().max(100_000),
+  lastEditedBy: z.string().min(1).max(80),
+  updatedAt: z.string().max(40).optional(),
   isPinned: z.boolean().optional(),
 });
 
 const chatMessagePayloadSchema = z.object({
-  id: z.string().min(1).optional(),
-  senderId: z.string().min(1),
-  senderName: z.string().min(1),
-  senderAvatar: z.string().min(1),
-  content: z.string().min(1),
+  id: z.string().min(1).max(128).optional(),
+  senderId: z.string().min(1).max(80),
+  senderName: z.string().min(1).max(80),
+  senderAvatar: z.string().min(1).max(32),
+  content: z.string().min(1).max(4000),
   pinnedType: z.enum(["code", "whiteboard"]).nullable().optional(),
-  pinnedTitle: z.string().optional(),
+  pinnedTitle: z.string().max(200).optional(),
 });
 
 const chatMessageRecordSchema = chatMessagePayloadSchema.extend({
@@ -84,7 +86,7 @@ const collaborationRequestSchema = z.discriminatedUnion("action", [
     expectedVersion: z.number().int().positive(),
     mutationId: mutationIdSchema,
     payload: z.object({
-      elements: z.array(gateNodeSchema),
+      elements: z.array(gateNodeSchema).max(200),
     }),
     announcement: announcementSchema,
   }),
@@ -185,6 +187,9 @@ function upsertMessage(
     timestamp: new Date().toISOString(),
   };
   data.messages.push(message);
+  if (data.messages.length > MAX_MESSAGES) {
+    data.messages = data.messages.slice(-MAX_MESSAGES);
+  }
   return { message, inserted: true };
 }
 
@@ -261,12 +266,18 @@ function applyVersionedUpdate(
   });
 }
 
-export async function GET() {
+export async function GET(request: Request) {
+  const denied = guardReadRequest(request);
+  if (denied) return denied;
+
   const data = normalizeState(readJSON<Partial<CollaborationState>>(FILENAME, DEFAULT_STATE));
   return NextResponse.json(data);
 }
 
 export async function POST(request: Request) {
+  const denied = guardMutationRequest(request);
+  if (denied) return denied;
+
   try {
     const rawBody = await request.json().catch(() => null);
     const parsed = collaborationRequestSchema.safeParse(rawBody);
@@ -325,8 +336,7 @@ export async function POST(request: Request) {
           }
         );
     }
-  } catch (err: unknown) {
-    const msg = err instanceof Error ? err.message : "Error updating collaboration state";
-    return NextResponse.json({ error: msg }, { status: 500 });
+  } catch {
+    return NextResponse.json({ error: "Error updating collaboration state." }, { status: 500 });
   }
 }

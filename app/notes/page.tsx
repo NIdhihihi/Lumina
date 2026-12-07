@@ -19,6 +19,7 @@ export default function NotesPage() {
   const { notes, fetchNotes, isRagPaused } = useLuminaStore();
   const [search, setSearch] = useState("");
   const [isAdding, setIsAdding] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
   const [newNote, setNewNote] = useState({ title: "", content: "" });
   const [isReindexing, setIsReindexing] = useState(false);
 
@@ -27,7 +28,8 @@ export default function NotesPage() {
   }, []);
 
   const handleAddNote = async () => {
-    if (!newNote.title || !newNote.content) return;
+    if (!newNote.title.trim() || !newNote.content.trim() || isSaving) return;
+    setIsSaving(true);
     try {
       const res = await fetch("/api/notes", {
         method: "POST",
@@ -42,12 +44,14 @@ export default function NotesPage() {
       }
     } catch {
       toast.error("Failed to save note");
+    } finally {
+      setIsSaving(false);
     }
   };
 
   const handleDelete = async (id: string) => {
     try {
-      const res = await fetch(`/api/notes?id=${id}`, { method: "DELETE" });
+      const res = await fetch(`/api/notes?id=${encodeURIComponent(id)}`, { method: "DELETE" });
       if (res.ok) {
         toast.success("Note removed");
         fetchNotes();
@@ -148,8 +152,10 @@ export default function NotesPage() {
                 </div>
               </div>
               <DialogFooter>
-                <Button variant="outline" onClick={() => setIsAdding(false)}>Cancel</Button>
-                <Button onClick={handleAddNote}>Save & Index Note</Button>
+                <Button variant="outline" onClick={() => setIsAdding(false)} disabled={isSaving}>Cancel</Button>
+                <Button onClick={handleAddNote} disabled={isSaving || !newNote.title.trim() || !newNote.content.trim()}>
+                  {isSaving ? "Saving..." : "Save & Index Note"}
+                </Button>
               </DialogFooter>
             </DialogContent>
           </Dialog>
@@ -201,6 +207,7 @@ export default function NotesPage() {
                       className="h-7 w-7 text-primary hover:bg-primary/10"
                       onClick={() => askAiAboutNote(note)}
                       title="Query in Offline Second Brain RAG"
+                      aria-label={`Query ${note.title} in AI Study`}
                     >
                       <BrainCircuit className="w-4 h-4" />
                     </Button>
@@ -210,6 +217,7 @@ export default function NotesPage() {
                       className="h-7 w-7 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
                       onClick={() => handleDelete(note.id)}
                       title="Delete note"
+                      aria-label={`Delete note ${note.title}`}
                     >
                       <Trash2 className="w-4 h-4" />
                     </Button>

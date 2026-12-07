@@ -74,6 +74,8 @@ export function embedKeywordHash(text: string): EmbeddingResult {
   return { ok: true, vector: normalized };
 }
 
+const EMBEDDING_TIMEOUT_MS = 15_000;
+
 async function embedOpenAI(text: string, apiKey: string, model: string): Promise<EmbeddingResult> {
   if (!apiKey) {
     return embedKeywordHash(text);
@@ -82,6 +84,7 @@ async function embedOpenAI(text: string, apiKey: string, model: string): Promise
   try {
     const response = await fetch("https://api.openai.com/v1/embeddings", {
       method: "POST",
+      signal: AbortSignal.timeout(EMBEDDING_TIMEOUT_MS),
       headers: {
         "Content-Type": "application/json",
         Authorization: `Bearer ${apiKey}`,
@@ -90,17 +93,20 @@ async function embedOpenAI(text: string, apiKey: string, model: string): Promise
     });
 
     if (!response.ok) {
-      return embedKeywordHash(text);
+      return {
+        ok: false,
+        error: `OpenAI embedding request failed (HTTP ${response.status}).`,
+      };
     }
 
     const data = await response.json();
     const vector = data.data?.[0]?.embedding;
     if (!Array.isArray(vector)) {
-      return embedKeywordHash(text);
+      return { ok: false, error: "OpenAI embedding response missing vector." };
     }
     return { ok: true, vector };
   } catch {
-    return embedKeywordHash(text);
+    return { ok: false, error: "OpenAI embedding request timed out or failed." };
   }
 }
 
@@ -108,21 +114,25 @@ async function embedOllama(text: string, baseUrl: string): Promise<EmbeddingResu
   try {
     const response = await fetch(`${baseUrl}/api/embeddings`, {
       method: "POST",
+      signal: AbortSignal.timeout(EMBEDDING_TIMEOUT_MS),
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ model: "nomic-embed-text", prompt: text }),
     });
 
     if (!response.ok) {
-      return embedKeywordHash(text);
+      return {
+        ok: false,
+        error: `Ollama embedding request failed (HTTP ${response.status}).`,
+      };
     }
 
     const data = await response.json();
     if (!Array.isArray(data.embedding)) {
-      return embedKeywordHash(text);
+      return { ok: false, error: "Ollama embedding response missing vector." };
     }
     return { ok: true, vector: data.embedding };
   } catch {
-    return embedKeywordHash(text);
+    return { ok: false, error: "Ollama embedding request timed out or failed." };
   }
 }
 

@@ -25,6 +25,8 @@ function getProviderConfig() {
   };
 }
 
+const PROVIDER_TIMEOUT_MS = 30_000;
+
 async function callAnthropic(
   messages: ChatMessage[],
   model: string,
@@ -38,35 +40,44 @@ async function callAnthropic(
   const system = messages.filter((m) => m.role === "system").map((m) => m.content).join("\n\n");
   const chatMessages = messages.filter((m) => m.role !== "system");
 
-  const response = await fetch("https://api.anthropic.com/v1/messages", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "x-api-key": apiKey,
-      "anthropic-version": "2023-06-01",
-    },
-    body: JSON.stringify({
-      model,
-      max_tokens: opts.maxTokens ?? 1024,
-      temperature: opts.temperature ?? 0.3,
-      system: system || undefined,
-      messages: chatMessages.map((m) => ({ role: m.role, content: m.content })),
-    }),
-  });
+  try {
+    const response = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      signal: AbortSignal.timeout(PROVIDER_TIMEOUT_MS),
+      headers: {
+        "Content-Type": "application/json",
+        "x-api-key": apiKey,
+        "anthropic-version": "2023-06-01",
+      },
+      body: JSON.stringify({
+        model,
+        max_tokens: opts.maxTokens ?? 1024,
+        temperature: opts.temperature ?? 0.3,
+        system: system || undefined,
+        messages: chatMessages.map((m) => ({ role: m.role, content: m.content })),
+      }),
+    });
 
-  if (!response.ok) {
-    await releaseResponseBody(response);
-    console.error(`Anthropic API error: HTTP ${response.status}`);
+    if (!response.ok) {
+      await releaseResponseBody(response);
+      console.error(`Anthropic API error: HTTP ${response.status}`);
+      return {
+        ok: false,
+        error: `Anthropic API request failed (HTTP ${response.status}).`,
+        code: "PROVIDER_ERROR",
+      };
+    }
+
+    const data = await response.json();
+    const text = data.content?.map((block: { text?: string }) => block.text).join("") ?? "";
+    return { ok: true, content: text };
+  } catch {
     return {
       ok: false,
-      error: `Anthropic API request failed (HTTP ${response.status}).`,
+      error: "Anthropic API request timed out or failed.",
       code: "PROVIDER_ERROR",
     };
   }
-
-  const data = await response.json();
-  const text = data.content?.map((block: { text?: string }) => block.text).join("") ?? "";
-  return { ok: true, content: text };
 }
 
 async function callOpenAI(
@@ -79,32 +90,41 @@ async function callOpenAI(
     return { ok: false, error: "AI API key is not configured. Set AI_API_KEY in your environment.", code: "MISSING_KEY" };
   }
 
-  const response = await fetch("https://api.openai.com/v1/chat/completions", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${apiKey}`,
-    },
-    body: JSON.stringify({
-      model,
-      temperature: opts.temperature ?? 0.3,
-      max_tokens: opts.maxTokens ?? 1024,
-      messages,
-    }),
-  });
+  try {
+    const response = await fetch("https://api.openai.com/v1/chat/completions", {
+      method: "POST",
+      signal: AbortSignal.timeout(PROVIDER_TIMEOUT_MS),
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${apiKey}`,
+      },
+      body: JSON.stringify({
+        model,
+        temperature: opts.temperature ?? 0.3,
+        max_tokens: opts.maxTokens ?? 1024,
+        messages,
+      }),
+    });
 
-  if (!response.ok) {
-    await releaseResponseBody(response);
-    console.error(`OpenAI API error: HTTP ${response.status}`);
+    if (!response.ok) {
+      await releaseResponseBody(response);
+      console.error(`OpenAI API error: HTTP ${response.status}`);
+      return {
+        ok: false,
+        error: `OpenAI API request failed (HTTP ${response.status}).`,
+        code: "PROVIDER_ERROR",
+      };
+    }
+
+    const data = await response.json();
+    return { ok: true, content: data.choices?.[0]?.message?.content ?? "" };
+  } catch {
     return {
       ok: false,
-      error: `OpenAI API request failed (HTTP ${response.status}).`,
+      error: "OpenAI API request timed out or failed.",
       code: "PROVIDER_ERROR",
     };
   }
-
-  const data = await response.json();
-  return { ok: true, content: data.choices?.[0]?.message?.content ?? "" };
 }
 
 async function callOllama(
@@ -120,6 +140,7 @@ async function callOllama(
   try {
     const response = await fetch(`${baseUrl}/api/generate`, {
       method: "POST",
+      signal: AbortSignal.timeout(PROVIDER_TIMEOUT_MS),
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         model: model || "llama3",

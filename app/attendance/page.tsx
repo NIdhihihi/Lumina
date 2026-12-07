@@ -62,7 +62,7 @@ export default function AttendancePage() {
 
   const handleDelete = async (id: string) => {
     try {
-      const res = await fetch(`/api/attendance?id=${id}`, { method: "DELETE" });
+      const res = await fetch(`/api/attendance?id=${encodeURIComponent(id)}`, { method: "DELETE" });
       if (res.ok) {
         toast.success("Subject deleted");
         fetchAttendance();
@@ -134,7 +134,7 @@ export default function AttendancePage() {
                     <CardTitle className="text-xl">{subject.name}</CardTitle>
                     <CardDescription>{subject.attended} / {subject.total} classes</CardDescription>
                   </div>
-                  <Button variant="ghost" size="icon" onClick={() => handleDelete(subject.id)}>
+                  <Button variant="ghost" size="icon" onClick={() => handleDelete(subject.id)} aria-label={`Delete subject ${subject.name}`}>
                     <Trash2 className="w-4 h-4 text-muted-foreground" />
                   </Button>
                 </div>

@@ -1,4 +1,5 @@
 import crypto from "node:crypto";
+import { NextResponse } from "next/server";
 
 export interface AuthCheckResult {
   ok: boolean;
@@ -114,25 +115,122 @@ export function checkResetAuth(request: Request): AuthCheckResult {
 }
 
 export function checkChatAuth(request: Request): AuthCheckResult {
-  const hasPaidKey = Boolean(process.env.AI_API_KEY?.trim());
+  const env: string | undefined = process.env.NODE_ENV;
+  const requireInDeployedEnv = env === "production" || env === "staging";
+  const hasPaidOrExternalAi = Boolean(
+    process.env.AI_API_KEY?.trim() ||
+      process.env.EMBEDDING_API_KEY?.trim() ||
+      process.env.AI_PROVIDER?.trim().toLowerCase() === "ollama"
+  );
   return verifySecretOrBasicAuth(
     request,
     process.env.LUMINA_API_SECRET?.trim() || process.env.LUMINA_ADMIN_SECRET,
     process.env.LUMINA_BASIC_AUTH,
-    "Chat endpoint requires LUMINA_API_SECRET or LUMINA_BASIC_AUTH outside development when AI_API_KEY is configured.",
-    hasPaidKey && process.env.NODE_ENV !== "development"
+    "Chat endpoint requires LUMINA_API_SECRET or LUMINA_BASIC_AUTH in production/staging or outside development when an AI/embedding provider is configured.",
+    requireInDeployedEnv || (hasPaidOrExternalAi && env !== "development")
   );
 }
 
+export function checkWorkspaceAuth(request: Request): AuthCheckResult {
+  const env: string | undefined = process.env.NODE_ENV;
+  const requireInDeployedEnv = env === "production" || env === "staging";
+  return verifySecretOrBasicAuth(
+    request,
+    process.env.LUMINA_API_SECRET?.trim() || process.env.LUMINA_ADMIN_SECRET,
+    process.env.LUMINA_BASIC_AUTH,
+    "Workspace API requires LUMINA_API_SECRET or LUMINA_BASIC_AUTH in production/staging.",
+    requireInDeployedEnv
+  );
+}
+
+export function checkCsrfAndContentType(
+  request: Request,
+  expectJson: boolean = true
+): NextResponse | null {
+  const secFetchSite = request.headers.get("sec-fetch-site")?.trim().toLowerCase();
+  if (secFetchSite === "cross-site") {
+    return NextResponse.json({ error: "Cross-site requests are not allowed." }, { status: 403 });
+  }
+
+  const origin = request.headers.get("origin")?.trim();
+  const host = request.headers.get("host")?.trim();
+  if (origin && host) {
+    try {
+      const originHost = new URL(origin).host;
+      if (originHost !== host) {
+        return NextResponse.json({ error: "Cross-origin requests are not allowed." }, { status: 403 });
+      }
+    } catch {
+      return NextResponse.json({ error: "Invalid Origin header." }, { status: 403 });
+    }
+  }
+
+  if (expectJson) {
+    const contentType = request.headers.get("content-type")?.trim().toLowerCase();
+    if (contentType !== undefined && !contentType.includes("application/json")) {
+      return NextResponse.json(
+        { error: "Content-Type must be application/json." },
+        { status: 415 }
+      );
+    }
+  }
+
+  return null;
+}
+
+export function guardReadRequest(
+  request: Request,
+  mode: "workspace" | "chat" = "workspace"
+): NextResponse | null {
+  const auth = mode === "chat" ? checkChatAuth(request) : checkWorkspaceAuth(request);
+  if (!auth.ok) {
+    return NextResponse.json(
+      { error: auth.error },
+      { status: auth.status ?? 401, headers: auth.headers }
+    );
+  }
+  return null;
+}
+
+export function guardMutationRequest(
+  request: Request,
+  options: { mode?: "workspace" | "chat" | "reset"; expectJson?: boolean } = {}
+): NextResponse | null {
+  const csrfError = checkCsrfAndContentType(request, options.expectJson ?? true);
+  if (csrfError) {
+    return csrfError;
+  }
+  const mode = options.mode ?? "workspace";
+  const auth =
+    mode === "reset"
+      ? checkResetAuth(request)
+      : mode === "chat"
+      ? checkChatAuth(request)
+      : checkWorkspaceAuth(request);
+  if (!auth.ok) {
+    return NextResponse.json(
+      { error: auth.error },
+      { status: auth.status ?? 401, headers: auth.headers }
+    );
+  }
+  return null;
+}
+
 export function getClientIp(request: Request): string {
-  // Prefer single-value proxy headers over client-modifiable left-most XFF entries
-  const proxyIp =
-    request.headers.get("cf-connecting-ip")?.trim() ||
-    request.headers.get("x-vercel-forwarded-for")?.split(",").pop()?.trim() ||
-    request.headers.get("fly-client-ip")?.trim() ||
-    request.headers.get("x-real-ip")?.trim();
-  if (proxyIp) {
-    return proxyIp;
+  // Trust CDN-specific single-value headers only when explicitly running behind a header-stripping edge proxy
+  if (process.env.LUMINA_TRUST_PROXY_HEADERS === "true") {
+    const cdnIp =
+      request.headers.get("cf-connecting-ip")?.trim() ||
+      request.headers.get("x-vercel-forwarded-for")?.split(",").pop()?.trim() ||
+      request.headers.get("fly-client-ip")?.trim();
+    if (cdnIp) {
+      return cdnIp;
+    }
+  }
+
+  const realIp = request.headers.get("x-real-ip")?.trim();
+  if (realIp) {
+    return realIp;
   }
 
   // When a reverse proxy appends the peer address, the right-most entry is proxy-added

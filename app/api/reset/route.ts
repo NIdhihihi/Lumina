@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { writeJSON } from "@/server/db";
-import { checkResetAuth } from "@/lib/security/api-auth";
+import { guardMutationRequest } from "@/lib/security/api-auth";
 
 export const runtime = "nodejs";
 
@@ -8,13 +8,8 @@ const ALLOWED_TARGETS = new Set(["all", "tasks", "expenses", "notes", "timetable
 const RESET_CONFIRMATION_TOKEN = "RESET_LUMINA_DATA";
 
 export async function POST(request: Request) {
-  const auth = checkResetAuth(request);
-  if (!auth.ok) {
-    return NextResponse.json(
-      { error: auth.error },
-      { status: auth.status ?? 403, headers: auth.headers }
-    );
-  }
+  const denied = guardMutationRequest(request, { mode: "reset", expectJson: true });
+  if (denied) return denied;
 
   try {
     const body = await request.json().catch(() => null);

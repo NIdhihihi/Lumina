@@ -163,7 +163,7 @@ export default function TasksPage() {
           priority: "medium",
           projectName: "Digital Systems Lab",
           phase: "Phase 2: Logic Synthesis",
-          assigneeName: "Renee",
+          assigneeName: primaryName,
           dueDate: "",
         });
         fetchTasks();
@@ -198,7 +198,7 @@ export default function TasksPage() {
 
   const handleDeleteTask = async (id: string) => {
     try {
-      const res = await fetch(`/api/tasks?id=${id}`, { method: "DELETE" });
+      const res = await fetch(`/api/tasks?id=${encodeURIComponent(id)}`, { method: "DELETE" });
       if (res.ok) {
         toast.success("Task deleted");
         fetchTasks();
@@ -461,6 +461,7 @@ export default function TasksPage() {
                             size="icon"
                             className="h-6 w-6 opacity-0 group-hover:opacity-100 transition-opacity text-muted-foreground hover:text-destructive shrink-0"
                             onClick={() => handleDeleteTask(task.id)}
+                            aria-label={`Delete task ${task.title}`}
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                           </Button>
@@ -491,7 +492,7 @@ export default function TasksPage() {
                         <div className="flex items-center justify-between text-[11px] text-muted-foreground pt-1 border-t">
                           <div className="flex items-center gap-1.5 font-medium">
                             <span className="text-sm">{task.assignee?.avatar || "👤"}</span>
-                            <span className="text-foreground">{task.assignee?.name || "Renee"}</span>
+                            <span className="text-foreground">{task.assignee?.name || primaryName}</span>
                           </div>
 
                           {task.dueDate && (

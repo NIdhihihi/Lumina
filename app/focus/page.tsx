@@ -39,6 +39,10 @@ export default function FocusPage() {
 
   // Cognitive Debt State
   const [cognitiveDebt, setCognitiveDebt] = useState(15); // baseline starting debt
+  const cognitiveDebtRef = useRef(cognitiveDebt);
+  useEffect(() => {
+    cognitiveDebtRef.current = cognitiveDebt;
+  }, [cognitiveDebt]);
   const [timelineEvents, setTimelineEvents] = useState<ContextSwitchEvent[]>([]);
   const [sessionStartTime, setSessionStartTime] = useState<number | null>(null);
   const lastSwitchRef = useRef<number | null>(null);
@@ -93,62 +97,76 @@ export default function FocusPage() {
       lastFocusStretchRef.current = Date.now();
     }
 
-    const handleVisibilityOrBlur = () => {
+    let isAway = false;
+    const recordSwitchAway = () => {
+      if (isAway) return;
+      isAway = true;
+      const now = Date.now();
+      const stretchSeconds = Math.round(
+        (now - (lastFocusStretchRef.current ?? now)) / 1000
+      );
+
+      const { newDebt, isRapid, penaltyApplied } = applySwitchPenalty(
+        cognitiveDebtRef.current,
+        lastSwitchRef.current,
+        now
+      );
+      lastSwitchRef.current = now;
+      cognitiveDebtRef.current = newDebt;
+      setCognitiveDebt(newDebt);
+
+      const newEvent: ContextSwitchEvent = {
+        id: `switch-${now}`,
+        timestamp: now,
+        type: "switch_away",
+        label: isRapid
+          ? "Rapid Task Switch Detected!"
+          : "Context Switch: Switched away from Lumina",
+        durationSeconds: stretchSeconds,
+        debtAtEvent: newDebt,
+      };
+      setTimelineEvents((prev) => [...prev, newEvent]);
+
+      toast.error("ContextSwitch: 'You said you were studying. Your screen disagrees.'", {
+        description: `+${penaltyApplied} Cognitive Debt penalty applied. Stay focused!`,
+      });
+    };
+
+    const recordReturn = () => {
+      if (!isAway) return;
+      isAway = false;
+      const returnNow = Date.now();
+      lastFocusStretchRef.current = returnNow;
+      setTimelineEvents((prev) => [
+        ...prev,
+        {
+          id: `return-${returnNow}`,
+          timestamp: returnNow,
+          type: "return",
+          label: "Returned to study session",
+          debtAtEvent: cognitiveDebtRef.current,
+        },
+      ]);
+    };
+
+    const handleVisibilityChange = () => {
       if (document.hidden) {
-        const now = Date.now();
-        const stretchSeconds = Math.round(
-          (now - (lastFocusStretchRef.current ?? now)) / 1000
-        );
-
-        // Apply switch penalty
-        const { newDebt, isRapid, penaltyApplied } = applySwitchPenalty(
-          cognitiveDebt,
-          lastSwitchRef.current,
-          now
-        );
-        lastSwitchRef.current = now;
-        setCognitiveDebt(newDebt);
-
-        const newEvent: ContextSwitchEvent = {
-          id: `switch-${now}`,
-          timestamp: now,
-          type: "switch_away",
-          label: isRapid
-            ? "Rapid Task Switch Detected!"
-            : "Context Switch: Switched away from Lumina",
-          durationSeconds: stretchSeconds,
-          debtAtEvent: newDebt,
-        };
-        setTimelineEvents((prev) => [...prev, newEvent]);
-
-        toast.error("ContextSwitch: 'You said you were studying. Your screen disagrees.'", {
-          description: `+${penaltyApplied} Cognitive Debt penalty applied. Stay focused!`,
-        });
+        recordSwitchAway();
       } else {
-        // Return event
-        const returnNow = Date.now();
-        lastFocusStretchRef.current = returnNow;
-        setTimelineEvents((prev) => [
-          ...prev,
-          {
-            id: `return-${returnNow}`,
-            timestamp: returnNow,
-            type: "return",
-            label: "Returned to study session",
-            debtAtEvent: cognitiveDebt,
-          },
-        ]);
+        recordReturn();
       }
     };
 
-    document.addEventListener("visibilitychange", handleVisibilityOrBlur);
-    window.addEventListener("blur", handleVisibilityOrBlur);
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+    window.addEventListener("blur", recordSwitchAway);
+    window.addEventListener("focus", recordReturn);
 
     return () => {
-      document.removeEventListener("visibilitychange", handleVisibilityOrBlur);
-      window.removeEventListener("blur", handleVisibilityOrBlur);
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+      window.removeEventListener("blur", recordSwitchAway);
+      window.removeEventListener("focus", recordReturn);
     };
-  }, [isActive, mode, cognitiveDebt]);
+  }, [isActive, mode]);
 
   const toggleTimer = () => {
     if (!isActive) {

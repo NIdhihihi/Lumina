@@ -85,7 +85,7 @@ export function Sidebar() {
           title="Open Profile Settings"
         >
           <div className="w-7 h-7 rounded-full bg-primary/15 text-primary flex items-center justify-center text-xs font-bold shrink-0">
-            {profile.name ? profile.name[0].toUpperCase() : "S"}
+            {profile.name?.trim()?.[0]?.toUpperCase() || "S"}
           </div>
           <div className="overflow-hidden flex-1">
             <p className="text-xs font-semibold truncate leading-tight text-foreground">{profile.name || "Student"}</p>

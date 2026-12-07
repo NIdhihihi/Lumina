@@ -41,6 +41,23 @@ interface OverleafProjectConfig {
   overleafUrl: string;
 }
 
+const DEFAULT_OVERLEAF_URL = "https://www.overleaf.com";
+
+function sanitizeHttpUrl(rawUrl: unknown): string {
+  if (typeof rawUrl !== "string" || !rawUrl.trim()) {
+    return DEFAULT_OVERLEAF_URL;
+  }
+  try {
+    const parsed = new URL(rawUrl.trim());
+    if (parsed.protocol === "http:" || parsed.protocol === "https:") {
+      return parsed.toString();
+    }
+  } catch {
+    // ignore malformed URL
+  }
+  return DEFAULT_OVERLEAF_URL;
+}
+
 const DEFAULT_CONFIG: OverleafProjectConfig = {
   title: "Design & Implementation of 4th-Order Butterworth IIR Filter",
   courseCode: "EE301: Digital Signal Processing Lab",
@@ -92,7 +109,12 @@ export function OverleafPreview({ className }: OverleafPreviewProps) {
       const stored = localStorage.getItem("lumina_overleaf_config");
       if (stored) {
         try {
-          return JSON.parse(stored) as OverleafProjectConfig;
+          const parsed = JSON.parse(stored) as Partial<OverleafProjectConfig>;
+          return {
+            ...DEFAULT_CONFIG,
+            ...parsed,
+            overleafUrl: sanitizeHttpUrl(parsed.overleafUrl),
+          };
         } catch {
           // ignore invalid stored config
         }
@@ -119,8 +141,14 @@ export function OverleafPreview({ className }: OverleafPreviewProps) {
   }, [profile.name]);
 
   const handleSaveConfig = () => {
+    const sanitizedUrl = sanitizeHttpUrl(projectConfig.overleafUrl);
+    if (sanitizedUrl !== projectConfig.overleafUrl.trim() && projectConfig.overleafUrl.trim() !== "") {
+      toast.warning("Only http:// and https:// Overleaf URLs are allowed; reset to default.");
+    }
+    const nextConfig = { ...projectConfig, overleafUrl: sanitizedUrl };
+    setProjectConfig(nextConfig);
     if (typeof window !== "undefined") {
-      localStorage.setItem("lumina_overleaf_config", JSON.stringify(projectConfig));
+      localStorage.setItem("lumina_overleaf_config", JSON.stringify(nextConfig));
     }
     toast.success("Overleaf project settings saved!");
     setSettingsOpen(false);
@@ -199,9 +227,9 @@ export function OverleafPreview({ className }: OverleafPreviewProps) {
               asChild
             >
               <a
-                href={projectConfig.overleafUrl}
+                href={sanitizeHttpUrl(projectConfig.overleafUrl)}
                 target="_blank"
-                rel="noreferrer"
+                rel="noopener noreferrer"
               >
                 <ExternalLink className="w-3 h-3" />
                 Overleaf

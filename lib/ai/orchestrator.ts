@@ -8,7 +8,7 @@ import {
 } from "@/lib/ai/intent";
 import { generateCompletion, type ChatMessage } from "@/lib/ai/provider";
 import { parseStudyPlan, parseTaskPriorities } from "@/lib/ai/schemas";
-import { wrapRetrievedContent } from "@/lib/ai/rag/guard";
+import { wrapRetrievedContent, wrapUntrustedContext } from "@/lib/ai/rag/guard";
 import { chunksToCitations, retrieveRelevantChunks } from "@/lib/ai/rag/retrieval";
 import {
   attendanceRiskLevel,
@@ -41,9 +41,13 @@ export type OrchestratorResult = {
 const ATTENDANCE_THRESHOLD = 75;
 
 function buildAttendanceToolData(message: string, context: ReturnType<typeof buildAcademicContext>) {
-  const hint = extractSubjectHint(message) || message;
+  const explicitHint = extractSubjectHint(message);
+  const matchedByHint = findSubjectByName(context.subjects, explicitHint || message);
+  if (explicitHint && !matchedByHint) {
+    return { error: `Subject "${explicitHint}" not found in your attendance records.` };
+  }
   const subject =
-    findSubjectByName(context.subjects, hint) ||
+    matchedByHint ||
     context.subjects.find((s) => /toc|theory of computation/i.test(s.name)) ||
     context.subjects[0];
 
@@ -145,8 +149,7 @@ export async function runCopilot(message: string): Promise<OrchestratorResult> {
   if (intent === "study_plan") {
     systemParts.push(
       "Return a JSON study plan object with shape {\"summary\": string, \"blocks\": [{\"date\": string, \"subjectId\": string?, \"topic\": string, \"durationMinutes\": number}]}.",
-      "Academic context:",
-      formatContextForPrompt(context)
+      wrapUntrustedContext(formatContextForPrompt(context))
     );
   }
 
@@ -166,7 +169,7 @@ export async function runCopilot(message: string): Promise<OrchestratorResult> {
   }
 
   if (intent === "general") {
-    systemParts.push("Academic context:", formatContextForPrompt(context));
+    systemParts.push(wrapUntrustedContext(formatContextForPrompt(context)));
   }
 
   const messages: ChatMessage[] = [
@@ -239,6 +242,33 @@ export async function runCopilot(message: string): Promise<OrchestratorResult> {
         response: offlineTasks,
         sources,
         taskPriorities,
+        recommendation: buildRecommendation(context),
+        aiUnavailable: false,
+        toolData,
+      };
+    }
+
+    if (intent === "general") {
+      const openTasks = context.tasks.filter((t) => t.status !== "done");
+      const subjectLines = context.subjects.slice(0, 6).map(
+        (s) => `• ${s.name}: ${currentAttendancePercent(s)}% (${s.attended}/${s.total})`
+      );
+      const taskLines = openTasks.slice(0, 5).map(
+        (t) => `• [${t.priority.toUpperCase()}] ${t.title} (${t.status})`
+      );
+      const offlineSummary = [
+        `🛡️ **Offline Second Brain — Workspace Summary**`,
+        subjectLines.length ? `\n**Subjects & Attendance:**\n${subjectLines.join("\n")}` : "",
+        taskLines.length ? `\n**Open Tasks (${openTasks.length}):**\n${taskLines.join("\n")}` : "",
+        `\nTip: Ask about attendance bunks, task priorities, or uploaded notes/PDFs anytime offline.`,
+      ]
+        .filter(Boolean)
+        .join("\n");
+
+      return {
+        intent,
+        response: offlineSummary,
+        sources,
         recommendation: buildRecommendation(context),
         aiUnavailable: false,
         toolData,

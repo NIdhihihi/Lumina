@@ -30,9 +30,15 @@ export default function DiscussionHubPage() {
   const [loadError, setLoadError] = useState(false);
 
   const activeTabRef = useRef(activeTab);
+  const hasSelectedUserRef = useRef(false);
   useEffect(() => {
     activeTabRef.current = activeTab;
   }, [activeTab]);
+  useEffect(() => {
+    if (!hasSelectedUserRef.current && profile.name) {
+      queueMicrotask(() => setCurrentUser(profile.name));
+    }
+  }, [profile.name]);
   const latestWbVersionRef = useRef<number>(0);
   const latestPbVersionRef = useRef<number>(0);
   const loadRequestIdRef = useRef(0);
@@ -486,7 +492,10 @@ export default function DiscussionHubPage() {
             onSelectTab={setActiveTab}
             currentUser={currentUser}
             primaryUserName={primaryName}
-            onSwitchUser={(user) => setCurrentUser(user)}
+            onSwitchUser={(user) => {
+              hasSelectedUserRef.current = true;
+              setCurrentUser(user);
+            }}
           />
         </TabsContent>
 

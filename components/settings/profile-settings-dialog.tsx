@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import {
   Dialog,
   DialogContent,
@@ -26,25 +26,43 @@ export function ProfileSettingsDialog({ open, onOpenChange }: ProfileSettingsDia
   const [formData, setFormData] = useState<StudentProfile>(profile);
   const [isResetting, setIsResetting] = useState(false);
 
+  const hasHydratedRef = useRef(false);
+
+  // Hydrate persisted profile from localStorage once on mount
   useEffect(() => {
-    // Load persisted profile from localStorage if available
-    queueMicrotask(() => {
-      if (typeof window !== "undefined") {
-        const stored = localStorage.getItem("lumina_student_profile");
-        if (stored) {
-          try {
-            const parsed = JSON.parse(stored) as StudentProfile;
-            setFormData(parsed);
-            updateProfile(parsed);
-            return;
-          } catch {
-            // fallback
-          }
+    if (hasHydratedRef.current) return;
+    hasHydratedRef.current = true;
+    if (typeof window === "undefined") return;
+    const stored = localStorage.getItem("lumina_student_profile");
+    if (!stored) return;
+    try {
+      const parsed = JSON.parse(stored) as unknown;
+      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+        const record = parsed as Record<string, unknown>;
+        if (typeof record.name === "string" && record.name.trim()) {
+          const validProfile: Partial<StudentProfile> = {
+            name: record.name.trim(),
+            ...(typeof record.email === "string" ? { email: record.email } : {}),
+            ...(typeof record.college === "string" ? { college: record.college } : {}),
+            ...(typeof record.branch === "string" ? { branch: record.branch } : {}),
+            ...(typeof record.semester === "string" ? { semester: record.semester } : {}),
+          };
+          updateProfile(validProfile);
         }
       }
-      setFormData(profile);
-    });
-  }, [open, profile, updateProfile]);
+    } catch {
+      // ignore invalid stored profile
+    }
+  }, [updateProfile]);
+
+  // Sync dialog form fields when dialog opens
+  useEffect(() => {
+    if (open) {
+      queueMicrotask(() => {
+        setFormData(profile);
+      });
+    }
+  }, [open, profile]);
 
   const handleSave = () => {
     if (!formData.name.trim()) {

@@ -2,6 +2,8 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 
+const fileLocks = new Map<string, Promise<unknown>>();
+
 function getDataDir(): string {
   const customDir = process.env.LUMINA_DATA_DIR?.trim();
   return customDir ? path.resolve(customDir) : path.join(process.cwd(), "data");
@@ -27,27 +29,37 @@ function getSamplePath(dataDir: string, filename: string): string | null {
   return path.join(dataDir, sampleName);
 }
 
+export async function withFileLock<T>(filename: string, fn: () => Promise<T>): Promise<T> {
+  const key = path.basename(filename);
+  const prev = fileLocks.get(key) ?? Promise.resolve();
+  const next = prev.catch(() => undefined).then(() => fn());
+  fileLocks.set(key, next);
+  try {
+    return await next;
+  } finally {
+    if (fileLocks.get(key) === next) {
+      fileLocks.delete(key);
+    }
+  }
+}
+
 export function readJSON<T>(filename: string, defaultValue: T): T {
   const dataDir = getDataDir();
   ensureDir(dataDir);
   const filePath = resolveSafeFile(dataDir, filename);
 
-  try {
-    if (fs.existsSync(filePath)) {
-      const data = fs.readFileSync(filePath, "utf-8");
-      return JSON.parse(data) as T;
-    }
-
-    const samplePath = getSamplePath(dataDir, filename);
-    if (samplePath && fs.existsSync(/*turbopackIgnore: true*/ samplePath)) {
-      const sampleData = fs.readFileSync(/*turbopackIgnore: true*/ samplePath, "utf-8");
-      return JSON.parse(sampleData) as T;
-    }
-
-    return defaultValue;
-  } catch {
-    return defaultValue;
+  if (fs.existsSync(filePath)) {
+    const data = fs.readFileSync(filePath, "utf-8");
+    return JSON.parse(data) as T;
   }
+
+  const samplePath = getSamplePath(dataDir, filename);
+  if (samplePath && fs.existsSync(/*turbopackIgnore: true*/ samplePath)) {
+    const sampleData = fs.readFileSync(/*turbopackIgnore: true*/ samplePath, "utf-8");
+    return JSON.parse(sampleData) as T;
+  }
+
+  return defaultValue;
 }
 
 export function writeJSON(filename: string, data: unknown): void {

@@ -51,16 +51,28 @@ export function generateWeeklyStudentWrap(
     };
   }
 
-  const totalSpent = Math.round(expenses.reduce((sum, e) => sum + e.amount, 0));
+  const weekEnd = new Date(referenceDate);
+  weekEnd.setHours(23, 59, 59, 999);
+  const weekStart = new Date(weekEnd.getTime() - 7 * 86400000);
+  const weeklyFiltered = expenses.filter((e) => {
+    const parsedTime = Date.parse(e.date);
+    return !Number.isNaN(parsedTime) && parsedTime >= weekStart.getTime() && parsedTime <= weekEnd.getTime();
+  });
+  const activeExpenses = weeklyFiltered.length > 0 ? weeklyFiltered : expenses;
+  const periodLabel = weeklyFiltered.length > 0
+    ? `Week of ${weekStart.toLocaleDateString("en-US", { month: "short", day: "numeric" })}`
+    : `All Logged (${referenceDate.toLocaleDateString("en-US", { month: "short", day: "numeric" })})`;
+
+  const totalSpent = Math.round(activeExpenses.reduce((sum, e) => sum + e.amount, 0));
   const goodSpent = Math.round(
-    expenses.filter((e) => e.type === "good").reduce((sum, e) => sum + e.amount, 0)
+    activeExpenses.filter((e) => e.type === "good").reduce((sum, e) => sum + e.amount, 0)
   );
   const badSpent = totalSpent - goodSpent;
   const goodRatioPercent = totalSpent > 0 ? Math.round((goodSpent / totalSpent) * 100) : 0;
 
   // Category breakdown
   const catMap: Record<string, number> = {};
-  expenses.forEach((e) => {
+  activeExpenses.forEach((e) => {
     catMap[e.category] = (catMap[e.category] || 0) + e.amount;
   });
 
@@ -101,10 +113,10 @@ export function generateWeeklyStudentWrap(
     };
   }
 
-  const wrapHighlight = `You spent ₹${totalSpent} this week across ${expenses.length} transactions, investing ${goodRatioPercent}% in productive essentials while preserving ~₹${coolingDaySavings} through cooling day breaks.`;
+  const wrapHighlight = `You spent ₹${totalSpent} across ${activeExpenses.length} transactions, investing ${goodRatioPercent}% in productive essentials while preserving ~₹${coolingDaySavings} through cooling day breaks.`;
 
   return {
-    periodLabel: "Weekly Student Wrap",
+    periodLabel,
     totalSpent,
     goodSpent,
     badSpent,

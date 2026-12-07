@@ -58,12 +58,16 @@ function extractDateFromText(text: string, referenceDate: Date = new Date()): st
     return `${dateObj.getFullYear()}-${m}-${d}`;
   }
 
-  // Format 3: "in X days"
+  // Format 3: "in X days" (bounded to 10 years to prevent Date overflow RangeError)
   const inDaysMatch = text.match(/\bin\s+(\d+)\s+days?\b/i);
   if (inDaysMatch) {
     const daysToAdd = parseInt(inDaysMatch[1], 10);
-    const future = new Date(referenceDate.getTime() + daysToAdd * 86400000);
-    return future.toISOString().split("T")[0];
+    if (Number.isSafeInteger(daysToAdd) && daysToAdd >= 0 && daysToAdd <= 3650) {
+      const future = new Date(referenceDate.getTime() + daysToAdd * 86400000);
+      if (!Number.isNaN(future.getTime())) {
+        return future.toISOString().split("T")[0];
+      }
+    }
   }
 
   // Format 4: "tomorrow"

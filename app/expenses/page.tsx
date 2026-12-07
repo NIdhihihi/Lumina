@@ -60,7 +60,9 @@ export default function ExpensesPage() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          ...newExpense,
+          description: newExpense.title,
+          category: newExpense.category,
+          type: newExpense.type,
           amount: parseFloat(newExpense.amount),
           date: new Date().toISOString().split("T")[0]
         }),
@@ -82,7 +84,7 @@ export default function ExpensesPage() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          title: preset.title,
+          description: preset.title,
           amount: preset.amount,
           category: preset.category,
           type: preset.type,
@@ -100,7 +102,7 @@ export default function ExpensesPage() {
 
   const handleDelete = async (id: string) => {
     try {
-      const res = await fetch(`/api/expenses?id=${id}`, { method: "DELETE" });
+      const res = await fetch(`/api/expenses?id=${encodeURIComponent(id)}`, { method: "DELETE" });
       if (res.ok) {
         toast.success("Expense deleted");
         fetchExpenses();
@@ -270,11 +272,12 @@ export default function ExpensesPage() {
                   </div>
                   <div className="flex items-center gap-3">
                     <span className="font-mono font-bold text-sm">₹{expense.amount}</span>
-                    <Button 
-                      variant="ghost" 
-                      size="icon" 
-                      className="h-7 w-7 opacity-0 group-hover:opacity-100 transition-opacity hover:text-destructive" 
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="h-7 w-7 opacity-0 group-hover:opacity-100 transition-opacity hover:text-destructive"
                       onClick={() => handleDelete(expense.id)}
+                      aria-label={`Delete expense ${expense.description}`}
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                     </Button>

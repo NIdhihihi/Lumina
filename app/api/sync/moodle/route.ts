@@ -1,15 +1,26 @@
+import crypto from "node:crypto";
 import { NextResponse } from "next/server";
 import { readJSON, writeJSON } from "@/server/db";
 import { parseMoodleIcal } from "@/lib/sync/moodle-ical";
 import { parseGoogleClassroomItem, SAMPLE_GOOGLE_CLASSROOM_DATA } from "@/lib/sync/google-classroom";
 import { calculateDailyStress } from "@/lib/sync/stress-meter";
 import { fetchSafeText } from "@/lib/security/safe-fetch";
+import { guardMutationRequest } from "@/lib/security/api-auth";
 import type { ScannedDeadline } from "@/lib/sync/scanner";
 import type { Task, Exam, ClassSession } from "@/lib/types";
 
 export const runtime = "nodejs";
+const MAX_ICAL_TEXT_CHARS = 1_000_000;
+
+function taskIdFromEmailId(emailId: string): string {
+  const hash = crypto.createHash("sha256").update(emailId).digest("hex").slice(0, 12);
+  const slug = emailId.replace(/[^a-zA-Z0-9-]/g, "").slice(0, 24);
+  return slug ? `task-${slug}-${hash}` : `task-${hash}`;
+}
 
 export async function POST(request: Request) {
+  const denied = guardMutationRequest(request);
+  if (denied) return denied;
   try {
     const body = await request.json().catch(() => null);
     if (!body || typeof body !== "object") {
@@ -66,6 +77,12 @@ export async function POST(request: Request) {
           { status: 400 }
         );
       }
+      if (icalText.length > MAX_ICAL_TEXT_CHARS) {
+        return NextResponse.json(
+          { success: false, error: "Pasted iCalendar content exceeds the 1 MB limit." },
+          { status: 413 }
+        );
+      }
 
       const moodleEvents = parseMoodleIcal(icalText);
       deadlines = moodleEvents.map((evt) => ({
@@ -115,19 +132,24 @@ export async function POST(request: Request) {
       ...deadlines,
     ];
 
-    // 2. Automatically sync deadlines into Kanban tasks (Want to Do)
+    // 2. Automatically sync deadlines into Kanban tasks without resetting progress on existing tasks
     const existingTasks = readJSON<Task[]>("tasks.json", []);
-    const newTasks: Task[] = deadlines.map((d) => ({
-      id: `task-${d.emailId.replace(/[^a-zA-Z0-9-]/g, "")}`,
-      title: d.extractedTitle,
-      description: `Imported deadline from ${d.subjectHint || "Coursework"}. Due on ${d.detectedDate}.`,
-      status: "want_to_do",
-      priority: d.urgency,
-      dueDate: d.detectedDate,
-      projectName: d.subjectHint || "College Portal Sync",
-      phase: "Active Submissions",
-      assignee: { name: "You", avatar: "👤" },
-    }));
+    const existingById = new Map(existingTasks.map((t) => [t.id, t]));
+    const newTasks: Task[] = deadlines.map((d) => {
+      const id = taskIdFromEmailId(d.emailId);
+      const prev = existingById.get(id);
+      return {
+        id,
+        title: d.extractedTitle,
+        description: `Imported deadline from ${d.subjectHint || "Coursework"}. Due on ${d.detectedDate}.`,
+        status: prev?.status ?? "want_to_do",
+        priority: d.urgency,
+        dueDate: d.detectedDate,
+        projectName: d.subjectHint || "College Portal Sync",
+        phase: prev?.phase ?? "Active Submissions",
+        assignee: prev?.assignee ?? { name: "You", avatar: "👤" },
+      };
+    });
 
     const mergedTasks = [
       ...existingTasks.filter((t) => !newTasks.some((n) => n.id === t.id)),

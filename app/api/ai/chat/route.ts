@@ -1,19 +1,33 @@
+import crypto from "node:crypto";
 import { NextResponse } from "next/server";
 import { readJSON, writeJSON } from "@/server/db";
 import { runCopilot } from "@/lib/ai/orchestrator";
-import { checkChatAuth, checkRateLimit, getClientIp } from "@/lib/security/api-auth";
+import {
+  checkChatAuth,
+  checkCsrfAndContentType,
+  checkRateLimit,
+  getClientIp,
+  guardReadRequest,
+} from "@/lib/security/api-auth";
 import type { ChatMessage } from "@/lib/types";
 
 export const runtime = "nodejs";
 const FILENAME = "chat-history.json";
 const MAX_PROMPT_LENGTH = 4000;
+const MAX_CHAT_HISTORY = 200;
 
-export async function GET() {
+export async function GET(request: Request) {
+  const denied = guardReadRequest(request, "workspace");
+  if (denied) return denied;
+
   const history = readJSON<ChatMessage[]>(FILENAME, []);
   return NextResponse.json(history);
 }
 
 export async function POST(request: Request) {
+  const csrfError = checkCsrfAndContentType(request, true);
+  if (csrfError) return csrfError;
+
   const auth = checkChatAuth(request);
   if (!auth.ok) {
     return NextResponse.json(
@@ -47,7 +61,7 @@ export async function POST(request: Request) {
     const result = await runCopilot(prompt);
 
     const newChat = {
-      id: Date.now().toString(),
+      id: `chat-${crypto.randomUUID()}`,
       prompt,
       response: result.response,
       timestamp: new Date().toISOString(),
@@ -63,7 +77,7 @@ export async function POST(request: Request) {
     if (!result.aiUnavailable) {
       const history = readJSON<ChatMessage[]>(FILENAME, []);
       history.push(newChat);
-      writeJSON(FILENAME, history);
+      writeJSON(FILENAME, history.slice(-MAX_CHAT_HISTORY));
     }
 
     return NextResponse.json(newChat);

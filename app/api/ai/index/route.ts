@@ -1,9 +1,13 @@
 import { NextResponse } from "next/server";
 import { indexNotes } from "@/lib/ai/rag/vector-store";
+import { guardMutationRequest } from "@/lib/security/api-auth";
 
 export const runtime = "nodejs";
 
-export async function POST() {
+export async function POST(request: Request) {
+  const denied = guardMutationRequest(request, { expectJson: false });
+  if (denied) return denied;
+
   try {
     const result = await indexNotes();
     if (result.error) {
@@ -13,8 +17,7 @@ export async function POST() {
       );
     }
     return NextResponse.json({ indexed: result.indexed });
-  } catch (error: unknown) {
-    const message = error instanceof Error ? error.message : "Failed to index notes";
-    return NextResponse.json({ error: message }, { status: 500 });
+  } catch {
+    return NextResponse.json({ error: "Failed to index notes." }, { status: 500 });
   }
 }
