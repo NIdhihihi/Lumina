@@ -118,36 +118,3 @@ export function parseMoodleIcal(rawIcalText: string): MoodleEvent[] {
   // Sort chronologically by due date
   return events.sort((a, b) => a.dueDate.localeCompare(b.dueDate));
 }
-
-/**
- * Sample real-world Moodle .ics feed for demo & offline testing
- */
-export const SAMPLE_MOODLE_ICAL_FEED = `BEGIN:VCALENDAR
-VERSION:2.0
-PRODID:-//Moodle Pty Ltd//NONSGML Moodle 2026//EN
-CALSCALE:GREGORIAN
-BEGIN:VEVENT
-UID:assign_401@moodle.engineering.edu
-SUMMARY:[CS301] Assignment 3: Lexical & Syntax Analyzer Due
-DESCRIPTION:Upload your flex/bison specifications and test outputs as a zip archive before 11:59 PM.
-DTSTART:20261122T182900Z
-DTEND:20261122T182900Z
-CATEGORIES:Assignment
-END:VEVENT
-BEGIN:VEVENT
-UID:quiz_402@moodle.engineering.edu
-SUMMARY:[CS304] Mid-Semester Online Quiz (Operating Systems)
-DESCRIPTION:20 multiple choice questions covering Deadlocks, Memory Management and Paging. Duration: 30 minutes.
-DTSTART:20261124T093000Z
-DTEND:20261124T100000Z
-CATEGORIES:Quiz
-END:VEVENT
-BEGIN:VEVENT
-UID:lab_403@moodle.engineering.edu
-SUMMARY:[EE301] DSP Hardware Lab Report & ModelSim Simulation Submission
-DESCRIPTION:Submit compiled lab report with oscilloscope waveforms and signed Bode plots.
-DTSTART:20261125T113000Z
-DTEND:20261125T113000Z
-CATEGORIES:Lab Report
-END:VEVENT
-END:VCALENDAR`;

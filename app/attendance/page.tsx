@@ -1,13 +1,14 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Plus, Check, X, Trash2, Calendar as CalendarIcon, AlertTriangle, Smile } from "lucide-react";
+import { Plus, Check, X, Trash2, AlertTriangle, Smile } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from "@/components/ui/dialog";
 import { Progress } from "@/components/ui/progress";
 import { useLuminaStore } from "@/hooks/use-lumina-store";
+import { classesCanMiss, currentAttendancePercent } from "@/lib/ai/tools/attendance";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { TimetableUploadDialog } from "@/components/attendance/timetable-upload-dialog";
@@ -21,7 +22,7 @@ export default function AttendancePage() {
   useEffect(() => {
     fetchAttendance();
     fetchTimetable();
-  }, []);
+  }, [fetchAttendance, fetchTimetable]);
 
   const handleAddSubject = async () => {
     if (!newSubject.trim()) return;
@@ -37,7 +38,7 @@ export default function AttendancePage() {
         setNewSubject("");
         fetchAttendance();
       }
-    } catch (error) {
+    } catch {
       toast.error("Failed to add subject");
     }
   };
@@ -55,7 +56,7 @@ export default function AttendancePage() {
         body: JSON.stringify(updated),
       });
       if (res.ok) fetchAttendance();
-    } catch (error) {
+    } catch {
       toast.error("Failed to update");
     }
   };
@@ -67,19 +68,15 @@ export default function AttendancePage() {
         toast.success("Subject deleted");
         fetchAttendance();
       }
-    } catch (error) {
+    } catch {
       toast.error("Failed to delete");
     }
   };
 
-  const calculateBunks = (attended: number, total: number) => {
-    if (total === 0) return { percent: 0, safeBunks: 0 };
-    const percent = (attended / total) * 100;
-    
-    // Formula for safe bunks: (Attended / 0.75) - Total
-    const safeBunks = Math.floor(attended / 0.75 - total);
-    return { percent, safeBunks: Math.max(0, safeBunks) };
-  };
+  const calculateBunks = (subject: Subject) => ({
+    percent: currentAttendancePercent(subject),
+    safeBunks: classesCanMiss(subject),
+  });
 
   return (
     <div className="space-y-6">
@@ -123,7 +120,7 @@ export default function AttendancePage() {
 
       <div className="grid gap-6 md:grid-cols-2">
         {(Array.isArray(attendance) ? attendance : []).map((subject) => {
-          const { percent, safeBunks } = calculateBunks(subject.attended, subject.total);
+          const { percent, safeBunks } = calculateBunks(subject);
           const isDanger = percent < 75 && subject.total > 0;
 
           return (

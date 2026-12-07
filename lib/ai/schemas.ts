@@ -21,7 +21,7 @@ export const taskPrioritySchema = z.object({
 
 export const taskPriorityListSchema = z.array(taskPrioritySchema).min(1);
 
-function extractBalancedJson(raw: string, openChar: "{" | "["): string | null {
+function extractBalancedJson(raw: string, openChar: "{" | "["): unknown | null {
   const closeChar = openChar === "{" ? "}" : "]";
   for (let start = raw.indexOf(openChar); start !== -1; start = raw.indexOf(openChar, start + 1)) {
     let depth = 0;
@@ -48,8 +48,7 @@ function extractBalancedJson(raw: string, openChar: "{" | "["): string | null {
         if (depth === 0) {
           const candidate = raw.slice(start, i + 1);
           try {
-            JSON.parse(candidate);
-            return candidate;
+            return JSON.parse(candidate) as unknown;
           } catch {
             break;
           }
@@ -64,21 +63,15 @@ function parseWithSchema<T>(
   raw: string,
   openChar: "{" | "[",
   schema: z.ZodType<T>,
-  missingMsg: string,
-  parseErrorMsg: string
+  missingMsg: string
 ) {
-  const jsonText = extractBalancedJson(raw, openChar);
-  if (!jsonText) return { ok: false as const, error: missingMsg };
-  try {
-    const parsed = JSON.parse(jsonText);
-    const validated = schema.safeParse(parsed);
-    if (!validated.success) {
-      return { ok: false as const, error: validated.error.message };
-    }
-    return { ok: true as const, data: validated.data };
-  } catch {
-    return { ok: false as const, error: parseErrorMsg };
+  const parsed = extractBalancedJson(raw, openChar);
+  if (parsed === null) return { ok: false as const, error: missingMsg };
+  const validated = schema.safeParse(parsed);
+  if (!validated.success) {
+    return { ok: false as const, error: validated.error.message };
   }
+  return { ok: true as const, data: validated.data };
 }
 
 export function parseStudyPlan(raw: string) {
@@ -86,8 +79,7 @@ export function parseStudyPlan(raw: string) {
     raw,
     "{",
     studyPlanSchema,
-    "No JSON study plan found in model output.",
-    "Study plan JSON could not be parsed."
+    "No JSON study plan found in model output."
   );
 }
 
@@ -96,7 +88,6 @@ export function parseTaskPriorities(raw: string) {
     raw,
     "[",
     taskPriorityListSchema,
-    "No JSON task priority list found in model output.",
-    "Task priority JSON could not be parsed."
+    "No JSON task priority list found in model output."
   );
 }

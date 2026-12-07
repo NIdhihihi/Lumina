@@ -152,11 +152,9 @@ describe("POST /api/sync/moodle", () => {
     expect(okRes.status).toBe(200);
     const data = (await okRes.json()) as {
       success: boolean;
-      isDemoData: boolean;
       syncedCount: number;
     };
     expect(data.success).toBe(true);
-    expect(data.isDemoData).toBe(false);
     expect(data.syncedCount).toBe(1);
   });
 });

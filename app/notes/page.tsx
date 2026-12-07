@@ -16,7 +16,7 @@ import { useRouter } from "next/navigation";
 
 export default function NotesPage() {
   const router = useRouter();
-  const { notes, fetchNotes, isRagPaused } = useLuminaStore();
+  const { notes, fetchNotes } = useLuminaStore();
   const [search, setSearch] = useState("");
   const [isAdding, setIsAdding] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
@@ -25,7 +25,7 @@ export default function NotesPage() {
 
   useEffect(() => {
     fetchNotes();
-  }, []);
+  }, [fetchNotes]);
 
   const handleAddNote = async () => {
     if (!newNote.title.trim() || !newNote.content.trim() || isSaving) return;
@@ -95,15 +95,9 @@ export default function NotesPage() {
       {/* Header */}
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
-          <div className="flex items-center gap-2">
-            <h2 className="text-3xl font-bold tracking-tight">Second Brain (Local RAG)</h2>
-            <Badge variant="outline" className="border-emerald-500/40 text-emerald-500 bg-emerald-500/10 gap-1 text-xs">
-              <ShieldCheck className="w-3.5 h-3.5" />
-              Basement Ready
-            </Badge>
-          </div>
+          <h2 className="text-3xl font-bold tracking-tight">Study Notes &amp; PDFs</h2>
           <p className="text-muted-foreground text-sm mt-1">
-            Offline keyword-hash retrieval over local study notes &amp; PDFs. Zero data leaves your device.
+            Local notes and textbook PDFs indexed on-device with keyword-hash retrieval.
           </p>
         </div>
 
@@ -112,12 +106,11 @@ export default function NotesPage() {
             variant="outline"
             size="sm"
             onClick={handleReindex}
-            disabled={isReindexing || isRagPaused}
-            title={isRagPaused ? "RAG indexing paused by Smart Battery Guardian (<15% power)" : "Re-run local keyword-hash indexing"}
-            className={isRagPaused ? "border-amber-500/40 text-amber-500" : ""}
+            disabled={isReindexing}
+            title="Re-run local keyword-hash indexing"
           >
             <RefreshCw className={`w-3.5 h-3.5 mr-1.5 ${isReindexing ? "animate-spin" : ""}`} />
-            {isRagPaused ? "RAG Paused (Battery)" : "Re-Index DB"}
+            Re-Index DB
           </Button>
 
           <TextbookUploadDialog onSuccess={fetchNotes} />
@@ -255,7 +248,7 @@ export default function NotesPage() {
             <BookOpen className="w-12 h-12 text-muted-foreground mb-4 opacity-50" />
             <h3 className="text-base font-semibold">No notes or textbooks found</h3>
             <p className="text-xs text-muted-foreground mt-1 max-w-sm">
-              Upload your textbook PDFs or click &quot;Ingest Textbook PDF&quot; to load sample digital logic and automata chapters.
+              Upload a textbook PDF or click &quot;New Note&quot; to add searchable study materials.
             </p>
           </div>
         )}

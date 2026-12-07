@@ -1,8 +1,11 @@
 import crypto from "node:crypto";
-import { NextResponse } from "next/server";
 import { z } from "zod";
-import { readJSON, writeJSON } from "../../../server/db";
-import { guardMutationRequest, guardReadRequest } from "@/lib/security/api-auth";
+import {
+  handleCollectionDelete,
+  handleCollectionGet,
+  handleCollectionPost,
+  handleCollectionPut,
+} from "@/server/collection-route";
 import type { Task } from "@/lib/types";
 
 export const runtime = "nodejs";
@@ -36,61 +39,20 @@ const taskUpdateSchema = taskBaseSchema.extend({
 });
 
 export async function GET(request: Request) {
-  const denied = guardReadRequest(request);
-  if (denied) return denied;
-
-  const tasks = readJSON<Task[]>(FILENAME, []);
-  return NextResponse.json(tasks);
+  return handleCollectionGet<Task>(request, FILENAME);
 }
 
 export async function POST(request: Request) {
-  const denied = guardMutationRequest(request);
-  if (denied) return denied;
-
-  const rawBody = await request.json().catch(() => null);
-  const parsed = taskCreateSchema.safeParse(rawBody);
-  if (!parsed.success) {
-    return NextResponse.json({ error: "Invalid task payload." }, { status: 400 });
-  }
-
-  const tasks = readJSON<Task[]>(FILENAME, []);
-  const newTask: Task = {
-    ...parsed.data,
-    id: parsed.data.id || `task-${crypto.randomUUID()}`,
-  };
-  tasks.push(newTask);
-  writeJSON(FILENAME, tasks);
-  return NextResponse.json(newTask);
+  return handleCollectionPost(request, FILENAME, taskCreateSchema, "Invalid task payload.", (data) => ({
+    ...data,
+    id: data.id || `task-${crypto.randomUUID()}`,
+  }));
 }
 
 export async function PUT(request: Request) {
-  const denied = guardMutationRequest(request);
-  if (denied) return denied;
-
-  const rawBody = await request.json().catch(() => null);
-  const parsed = taskUpdateSchema.safeParse(rawBody);
-  if (!parsed.success) {
-    return NextResponse.json({ error: "Invalid task update payload." }, { status: 400 });
-  }
-
-  let tasks = readJSON<Task[]>(FILENAME, []);
-  tasks = tasks.map((t) => (t.id === parsed.data.id ? parsed.data : t));
-  writeJSON(FILENAME, tasks);
-  return NextResponse.json(parsed.data);
+  return handleCollectionPut<Task>(request, FILENAME, taskUpdateSchema, "Invalid task update payload.");
 }
 
 export async function DELETE(request: Request) {
-  const denied = guardMutationRequest(request, { expectJson: false });
-  if (denied) return denied;
-
-  const { searchParams } = new URL(request.url);
-  const id = searchParams.get("id");
-  if (!id) {
-    return NextResponse.json({ error: "Task id is required." }, { status: 400 });
-  }
-
-  let tasks = readJSON<Task[]>(FILENAME, []);
-  tasks = tasks.filter((t) => t.id !== id);
-  writeJSON(FILENAME, tasks);
-  return NextResponse.json({ success: true });
+  return handleCollectionDelete<Task>(request, FILENAME, "Task id is required.");
 }

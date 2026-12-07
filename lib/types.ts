@@ -53,15 +53,6 @@ export interface Expense {
   date: string;
 }
 
-export interface CalendarEvent {
-  id: string;
-  title: string;
-  type: "class" | "deadline" | "personal" | "cooling" | "event" | "task" | "reminder";
-  date: string;
-  time?: string;
-  subjectId?: string;
-}
-
 export interface ChatMessage {
   id: string;
   prompt: string;
@@ -74,31 +65,6 @@ export interface ChatMessage {
   recommendation?: string;
   aiUnavailable?: boolean;
   toolData?: Record<string, unknown>;
-}
-
-export interface FocusSession {
-  id: string;
-  date: string;
-  score: number;
-  duration: number;
-  distractions: number;
-}
-
-export interface Alert {
-  id: string;
-  source: "gmail" | "moodle";
-  title: string;
-  message: string;
-  timestamp: string;
-  type: "assignment" | "announcement" | "grade" | "message" | "reminder";
-  read: boolean;
-  urgent: boolean;
-}
-
-export interface User {
-  id: string;
-  name: string;
-  email?: string;
 }
 
 export interface ClassSession {

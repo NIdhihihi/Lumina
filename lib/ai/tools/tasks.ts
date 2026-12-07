@@ -1,3 +1,4 @@
+import { currentAttendancePercent } from "@/lib/ai/tools/attendance";
 import type { Exam, Subject, Task } from "@/lib/types";
 
 function daysUntil(dateIso?: string): number {
@@ -19,9 +20,8 @@ function priorityScore(task: Task, exams: Exam[], subjects: Subject[]): number {
 
   if (task.subjectId) {
     const subject = subjects.find((s) => s.id === task.subjectId);
-    if (subject && subject.total > 0) {
-      const percent = (subject.attended / subject.total) * 100;
-      if (percent < 75) score += 10;
+    if (subject && subject.total > 0 && currentAttendancePercent(subject) < 75) {
+      score += 10;
     }
 
     const upcomingExam = exams

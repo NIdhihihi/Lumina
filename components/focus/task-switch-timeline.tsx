@@ -2,18 +2,16 @@
 
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Clock, AlertTriangle, CheckCircle2, ArrowRightLeft } from "lucide-react";
+import { AlertTriangle, CheckCircle2, ArrowRightLeft } from "lucide-react";
 import type { ContextSwitchEvent } from "@/lib/focus/cognitive-debt";
 
 interface TaskSwitchTimelineProps {
   events: ContextSwitchEvent[];
-  sessionStartTime: number | null;
   currentDebt: number;
 }
 
 export function TaskSwitchTimeline({
   events,
-  sessionStartTime,
   currentDebt,
 }: TaskSwitchTimelineProps) {
   const switchCount = events.filter((e) => e.type === "switch_away").length;

@@ -1,8 +1,11 @@
 import crypto from "node:crypto";
-import { NextResponse } from "next/server";
 import { z } from "zod";
-import { readJSON, writeJSON } from "../../../server/db";
-import { guardMutationRequest, guardReadRequest } from "@/lib/security/api-auth";
+import {
+  handleCollectionDelete,
+  handleCollectionGet,
+  handleCollectionPost,
+  handleCollectionPut,
+} from "@/server/collection-route";
 import type { Subject } from "@/lib/types";
 
 const FILENAME = "attendance.json";
@@ -28,63 +31,22 @@ const subjectUpdateSchema = subjectCreateSchema.extend({
 });
 
 export async function GET(request: Request) {
-  const denied = guardReadRequest(request);
-  if (denied) return denied;
-
-  const subjects = readJSON<Subject[]>(FILENAME, []);
-  return NextResponse.json(subjects);
+  return handleCollectionGet<Subject>(request, FILENAME);
 }
 
 export async function POST(request: Request) {
-  const denied = guardMutationRequest(request);
-  if (denied) return denied;
-
-  const rawBody = await request.json().catch(() => null);
-  const parsed = subjectCreateSchema.safeParse(rawBody);
-  if (!parsed.success) {
-    return NextResponse.json({ error: "Invalid subject payload." }, { status: 400 });
-  }
-
-  const subjects = readJSON<Subject[]>(FILENAME, []);
-  const newSubject: Subject = {
-    ...parsed.data,
+  return handleCollectionPost(request, FILENAME, subjectCreateSchema, "Invalid subject payload.", (data) => ({
+    ...data,
     id: `sub-${crypto.randomUUID()}`,
     attended: 0,
     total: 0,
-  };
-  subjects.push(newSubject);
-  writeJSON(FILENAME, subjects);
-  return NextResponse.json(newSubject);
+  }));
 }
 
 export async function PUT(request: Request) {
-  const denied = guardMutationRequest(request);
-  if (denied) return denied;
-
-  const rawBody = await request.json().catch(() => null);
-  const parsed = subjectUpdateSchema.safeParse(rawBody);
-  if (!parsed.success) {
-    return NextResponse.json({ error: "Invalid subject update payload." }, { status: 400 });
-  }
-
-  let subjects = readJSON<Subject[]>(FILENAME, []);
-  subjects = subjects.map((s) => (s.id === parsed.data.id ? parsed.data : s));
-  writeJSON(FILENAME, subjects);
-  return NextResponse.json(parsed.data);
+  return handleCollectionPut<Subject>(request, FILENAME, subjectUpdateSchema, "Invalid subject update payload.");
 }
 
 export async function DELETE(request: Request) {
-  const denied = guardMutationRequest(request, { expectJson: false });
-  if (denied) return denied;
-
-  const { searchParams } = new URL(request.url);
-  const id = searchParams.get("id");
-  if (!id) {
-    return NextResponse.json({ error: "Subject id is required." }, { status: 400 });
-  }
-
-  let subjects = readJSON<Subject[]>(FILENAME, []);
-  subjects = subjects.filter((s) => s.id !== id);
-  writeJSON(FILENAME, subjects);
-  return NextResponse.json({ success: true });
+  return handleCollectionDelete<Subject>(request, FILENAME, "Subject id is required.");
 }

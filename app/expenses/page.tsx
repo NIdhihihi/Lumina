@@ -1,18 +1,14 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { 
-  Plus, 
-  Trash2, 
-  TrendingDown, 
-  TrendingUp, 
-  PieChart as PieChartIcon, 
+import {
+  Plus,
+  Trash2,
+  TrendingDown,
+  TrendingUp,
+  PieChart as PieChartIcon,
   Wallet,
   Zap,
-  Coffee,
-  Sparkles,
-  BookOpen,
-  Car
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -49,7 +45,7 @@ export default function ExpensesPage() {
 
   useEffect(() => {
     fetchExpenses();
-  }, []);
+  }, [fetchExpenses]);
 
   const safeExpenses: Expense[] = Array.isArray(expenses) ? expenses : [];
 
@@ -124,8 +120,8 @@ export default function ExpensesPage() {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
-          <h2 className="text-3xl font-bold tracking-tight">Frictionless Expense Logger</h2>
-          <p className="text-muted-foreground">Rapid-entry for student daily spends with Weekly Student Wrap.</p>
+          <h2 className="text-3xl font-bold tracking-tight">Expense Tracker</h2>
+          <p className="text-muted-foreground">Log daily expenses and view category spending breakdowns.</p>
         </div>
 
         <div className="flex items-center gap-2">

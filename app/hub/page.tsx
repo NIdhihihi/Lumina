@@ -462,7 +462,12 @@ export default function DiscussionHubPage() {
           </Button>
           <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border bg-card text-xs">
             <Users className="w-4 h-4 text-primary" />
-            <span className="font-semibold">3 Active Members</span>
+            <span className="font-semibold">
+              {(() => {
+                const count = new Set([primaryName, ...messages.map((m) => m.senderName)]).size;
+                return `${count} Participant${count === 1 ? "" : "s"}`;
+              })()}
+            </span>
           </div>
         </div>
       </div>

@@ -1,14 +1,16 @@
 import crypto from "node:crypto";
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { readJSON, writeJSON } from "@/server/db";
-import { scanEmailBatch, type AcademicEmail } from "@/lib/sync/scanner";
-import { calculateDailyStress } from "@/lib/sync/stress-meter";
+import { readJSON, withFileLock, writeJSON } from "@/server/db";
+import {
+  mergeEmailAndExternalDeadlines,
+  recomputeStressFromWorkspace,
+  SYNC_FILENAME,
+  type SyncFileState,
+} from "@/server/sync-helper";
 import { guardMutationRequest, guardReadRequest } from "@/lib/security/api-auth";
-import type { Exam, Task, ClassSession } from "@/lib/types";
 
 export const runtime = "nodejs";
-const FILENAME = "sync.json";
 const MAX_EMAILS = 200;
 
 const newEmailSchema = z.object({
@@ -26,24 +28,17 @@ export async function GET(request: Request) {
   const denied = guardReadRequest(request);
   if (denied) return denied;
 
-  const syncData = readJSON<{ lastSynced: string; emails: AcademicEmail[] }>(FILENAME, {
+  const syncData = readJSON<SyncFileState>(SYNC_FILENAME, {
     lastSynced: new Date().toISOString(),
     emails: [],
+    scannedDeadlines: [],
   });
 
-  const exams = readJSON<Exam[]>("exams.json", []);
-  const tasks = readJSON<Task[]>("tasks.json", []);
-  const timetable = readJSON<ClassSession[]>("timetable.json", []);
-
-  const scannedDeadlines = scanEmailBatch(syncData.emails);
-  const stressSummary = calculateDailyStress(
-    new Date(),
-    30,
-    scannedDeadlines,
-    exams,
-    tasks,
-    timetable
+  const scannedDeadlines = mergeEmailAndExternalDeadlines(
+    syncData.emails,
+    syncData.scannedDeadlines
   );
+  const stressSummary = recomputeStressFromWorkspace(scannedDeadlines);
 
   return NextResponse.json({
     lastSynced: syncData.lastSynced,
@@ -58,11 +53,6 @@ export async function POST(request: Request) {
   if (denied) return denied;
 
   try {
-    const syncData = readJSON<{ lastSynced: string; emails: AcademicEmail[] }>(FILENAME, {
-      lastSynced: new Date().toISOString(),
-      emails: [],
-    });
-
     const rawText = await request.text();
     let parsedBody: z.infer<typeof gmailCalendarPostSchema> = {};
     if (rawText.trim()) {
@@ -79,42 +69,44 @@ export async function POST(request: Request) {
       parsedBody = parsed.data;
     }
 
-    const nextEmails = [...syncData.emails];
-    if (parsedBody.newEmail) {
-      nextEmails.unshift({
-        id: `mail-${crypto.randomUUID()}`,
-        source: parsedBody.newEmail.source,
-        sender: parsedBody.newEmail.sender,
-        subject: parsedBody.newEmail.subject,
-        snippet: parsedBody.newEmail.snippet,
-        receivedAt: new Date().toISOString(),
+    const result = await withFileLock(SYNC_FILENAME, async () => {
+      const syncData = readJSON<SyncFileState>(SYNC_FILENAME, {
+        lastSynced: new Date().toISOString(),
+        emails: [],
+        scannedDeadlines: [],
       });
-    }
 
-    const boundedEmails = nextEmails.slice(0, MAX_EMAILS);
-    const scannedDeadlines = scanEmailBatch(boundedEmails);
-    const exams = readJSON<Exam[]>("exams.json", []);
-    const tasks = readJSON<Task[]>("tasks.json", []);
-    const timetable = readJSON<ClassSession[]>("timetable.json", []);
-    const stressSummary = calculateDailyStress(
-      new Date(),
-      30,
-      scannedDeadlines,
-      exams,
-      tasks,
-      timetable
-    );
+      const nextEmails = [...syncData.emails];
+      if (parsedBody.newEmail) {
+        nextEmails.unshift({
+          id: `mail-${crypto.randomUUID()}`,
+          source: parsedBody.newEmail.source,
+          sender: parsedBody.newEmail.sender,
+          subject: parsedBody.newEmail.subject,
+          snippet: parsedBody.newEmail.snippet,
+          receivedAt: new Date().toISOString(),
+        });
+      }
 
-    const lastSynced = new Date().toISOString();
-    writeJSON(FILENAME, { lastSynced, emails: boundedEmails });
+      const boundedEmails = nextEmails.slice(0, MAX_EMAILS);
+      const scannedDeadlines = mergeEmailAndExternalDeadlines(
+        boundedEmails,
+        syncData.scannedDeadlines
+      );
+      const stressSummary = recomputeStressFromWorkspace(scannedDeadlines);
+      const lastSynced = new Date().toISOString();
 
-    return NextResponse.json({
-      success: true,
-      lastSynced,
-      emails: boundedEmails,
-      scannedDeadlines,
-      stressSummary,
+      writeJSON(SYNC_FILENAME, {
+        lastSynced,
+        emails: boundedEmails,
+        scannedDeadlines,
+        stressSummary,
+      });
+
+      return { lastSynced, emails: boundedEmails, scannedDeadlines, stressSummary };
     });
+
+    return NextResponse.json({ success: true, ...result });
   } catch {
     return NextResponse.json({ error: "Failed to scan academic deadlines." }, { status: 500 });
   }

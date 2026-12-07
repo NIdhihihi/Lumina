@@ -4,18 +4,15 @@ import { useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { 
-  Flame, 
-  Smile, 
-  AlertTriangle, 
-  Calendar as CalendarIcon, 
-  RotateCw, 
-  CheckCircle2, 
-  Sparkles,
-  BookOpen,
-  Mail
+import {
+  Flame,
+  Smile,
+  AlertTriangle,
+  Calendar as CalendarIcon,
+  RotateCw,
+  Mail,
 } from "lucide-react";
-import type { DayStress, StressMeterSummary } from "@/lib/sync/stress-meter";
+import type { StressMeterSummary } from "@/lib/sync/stress-meter";
 import { cn } from "@/lib/utils";
 
 interface StressHeatmapProps {

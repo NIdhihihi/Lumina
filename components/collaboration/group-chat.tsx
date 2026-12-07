@@ -5,17 +5,14 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter }
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import { 
-  Send, 
-  Pin, 
-  MessageSquare, 
-  FileCode, 
-  Cpu, 
-  Users, 
-  Sparkles, 
-  ExternalLink 
+import {
+  Send,
+  Pin,
+  MessageSquare,
+  FileCode,
+  Cpu,
+  ExternalLink,
 } from "lucide-react";
-import { toast } from "sonner";
 import type { PasteboardSnippet } from "./pasteboard";
 
 export interface ChatMessage {
@@ -79,32 +76,27 @@ export function GroupChat({
         </div>
 
         {/* Dynamic User Identity Switcher */}
-        <div className="flex items-center gap-1.5 bg-accent/40 p-1 rounded-lg text-xs">
+        <div className="flex items-center gap-1.5 bg-accent/40 p-1 rounded-lg text-xs flex-wrap">
           <span className="text-[10px] text-muted-foreground mr-1">Chatting as:</span>
-          <button
-            onClick={() => onSwitchUser(primaryUserName, "👤")}
-            className={`px-2 py-0.5 rounded text-[11px] font-semibold transition-all ${
-              currentUser === primaryUserName ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"
-            }`}
-          >
-            👤 {primaryUserName}
-          </button>
-          <button
-            onClick={() => onSwitchUser("Alex", "👨‍💻")}
-            className={`px-2 py-0.5 rounded text-[11px] font-semibold transition-all ${
-              currentUser === "Alex" ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"
-            }`}
-          >
-            👨‍💻 Alex
-          </button>
-          <button
-            onClick={() => onSwitchUser("Priya", "👩‍💻")}
-            className={`px-2 py-0.5 rounded text-[11px] font-semibold transition-all ${
-              currentUser === "Priya" ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"
-            }`}
-          >
-            👩‍💻 Priya
-          </button>
+          {Array.from(
+            new Map<string, string>([
+              [primaryUserName, "👤"],
+              ...messages.map((m): [string, string] => [m.senderName, m.senderAvatar || "👤"]),
+            ]).entries()
+          ).map(([name, avatar]) => (
+            <button
+              key={name}
+              type="button"
+              onClick={() => onSwitchUser(name, avatar)}
+              className={`px-2 py-0.5 rounded text-[11px] font-semibold transition-all ${
+                currentUser === name
+                  ? "bg-primary text-primary-foreground shadow-sm"
+                  : "text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              {avatar} {name}
+            </button>
+          ))}
         </div>
       </CardHeader>
 

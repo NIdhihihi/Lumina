@@ -29,7 +29,7 @@ export interface StudentWrapSummary {
 export function generateWeeklyStudentWrap(
   expenses: ExpenseRecord[],
   referenceDate: Date = new Date(),
-  coolingDaysCount: number = 2
+  coolingDaysCount: number = 0
 ): StudentWrapSummary {
   if (expenses.length === 0) {
     return {

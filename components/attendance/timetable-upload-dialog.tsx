@@ -17,6 +17,7 @@ import {
   extractUniqueSubjects,
   type ParsedTimetableEntry 
 } from "@/lib/ocr/timetable-parser";
+import { DAY_NAMES } from "@/lib/constants";
 import type { Subject, ClassSession } from "@/lib/types";
 
 interface TimetableUploadDialogProps {
@@ -24,15 +25,10 @@ interface TimetableUploadDialogProps {
   onImportComplete: () => void;
 }
 
-const DAYS = [
-  { value: "1", label: "Monday" },
-  { value: "2", label: "Tuesday" },
-  { value: "3", label: "Wednesday" },
-  { value: "4", label: "Thursday" },
-  { value: "5", label: "Friday" },
-  { value: "6", label: "Saturday" },
-  { value: "0", label: "Sunday" },
-];
+const DAYS = [1, 2, 3, 4, 5, 6, 0].map((idx) => ({
+  value: String(idx),
+  label: DAY_NAMES[idx],
+}));
 
 export function TimetableUploadDialog({ existingSubjects, onImportComplete }: TimetableUploadDialogProps) {
   const [open, setOpen] = useState(false);
@@ -320,7 +316,7 @@ export function TimetableUploadDialog({ existingSubjects, onImportComplete }: Ti
                       Auto-sync detected subjects into 75% Attendance Tracker
                     </label>
                     <p className="text-[11px] text-muted-foreground">
-                      Creates attendance monitoring cards with safe bunk analytics, cut-off thresholds, and live class links.
+                      Creates attendance monitoring cards with safe bunk analytics and cut-off thresholds.
                     </p>
                   </div>
                 </div>

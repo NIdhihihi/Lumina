@@ -9,18 +9,16 @@ import { FocusWidget } from "@/components/dashboard/focus-widget";
 import { ScheduleWidget } from "@/components/dashboard/schedule-widget";
 import { CoolingDayWidget } from "@/components/dashboard/cooling-day-widget";
 import { AIRecommendationWidget } from "@/components/dashboard/ai-recommendation-widget";
-import { OverleafPreview } from "@/components/dashboard/overleaf-preview";
 
 export default function Dashboard() {
-  const { profile, fetchNotes, fetchAttendance, fetchExpenses, fetchTasks, fetchTimetable } = useLuminaStore();
+  const { profile, fetchAttendance, fetchExpenses, fetchTasks, fetchTimetable } = useLuminaStore();
 
   useEffect(() => {
-    fetchNotes();
     fetchAttendance();
     fetchExpenses();
     fetchTasks();
     fetchTimetable();
-  }, []);
+  }, [fetchAttendance, fetchExpenses, fetchTasks, fetchTimetable]);
 
   return (
     <div className="space-y-8">
@@ -40,8 +38,6 @@ export default function Dashboard() {
         <ScheduleWidget className="col-span-4" />
         <TasksWidget className="col-span-3" />
       </div>
-
-      <OverleafPreview />
 
       <AIRecommendationWidget />
     </div>

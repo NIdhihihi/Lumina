@@ -1,3 +1,6 @@
+import { DAY_NAME_MATCHERS } from "@/lib/constants";
+import { extractPdfPages } from "@/lib/pdf/extract-text";
+
 export interface ParsedTimetableEntry {
   id: string;
   subjectName: string;
@@ -7,16 +10,6 @@ export interface ParsedTimetableEntry {
   endTime: string;   // "10:00"
   location?: string;
 }
-
-const DAY_NAMES = [
-  { name: "sunday", day: 0 as const, aliases: ["sun"] },
-  { name: "monday", day: 1 as const, aliases: ["mon"] },
-  { name: "tuesday", day: 2 as const, aliases: ["tue", "tues"] },
-  { name: "wednesday", day: 3 as const, aliases: ["wed"] },
-  { name: "thursday", day: 4 as const, aliases: ["thu", "thur", "thurs"] },
-  { name: "friday", day: 5 as const, aliases: ["fri"] },
-  { name: "saturday", day: 6 as const, aliases: ["sat"] },
-];
 
 function normalizeTime(timeStr: string): string {
   const match = timeStr.trim().match(/^(\d{1,2})(?::(\d{2}))?\s*(am|pm)?$/i);
@@ -52,28 +45,8 @@ export async function extractTextFromImage(
 }
 
 export async function extractTextFromPDF(file: File): Promise<string> {
-  const arrayBuffer = await file.arrayBuffer();
-  // Dynamic import of pdfjs-dist to keep client bundles clean
-  const pdfjs = await import("pdfjs-dist");
-
-  if (!pdfjs.GlobalWorkerOptions.workerSrc) {
-    pdfjs.GlobalWorkerOptions.workerSrc = "/workers/pdf.worker.min.mjs";
-  }
-
-  const loadingTask = pdfjs.getDocument({ data: new Uint8Array(arrayBuffer) });
-  const pdfDoc = await loadingTask.promise;
-  let fullText = "";
-
-  for (let pageNum = 1; pageNum <= pdfDoc.numPages; pageNum++) {
-    const page = await pdfDoc.getPage(pageNum);
-    const content = await page.getTextContent();
-    const strings = content.items
-      .map((item) => ("str" in item && typeof item.str === "string" ? item.str : ""))
-      .filter(Boolean);
-    fullText += strings.join(" ") + "\n";
-  }
-
-  return fullText;
+  const pages = await extractPdfPages(file);
+  return pages.map((page) => page.text).join("\n");
 }
 
 export function parseTimetableText(rawText: string): ParsedTimetableEntry[] {
@@ -90,7 +63,7 @@ export function parseTimetableText(rawText: string): ParsedTimetableEntry[] {
     const lowerLine = line.toLowerCase();
 
     // Check if line sets a new day of the week
-    const matchedDay = DAY_NAMES.find(
+    const matchedDay = DAY_NAME_MATCHERS.find(
       (d) =>
         lowerLine.startsWith(d.name) ||
         lowerLine === d.name ||
@@ -127,7 +100,7 @@ export function parseTimetableText(rawText: string): ParsedTimetableEntry[] {
         .trim();
 
       // Remove day word if line started with it
-      for (const d of DAY_NAMES) {
+      for (const d of DAY_NAME_MATCHERS) {
         cleaned = cleaned.replace(new RegExp(`^${d.name}[:\\s-]*`, "i"), "");
         for (const alias of d.aliases) {
           cleaned = cleaned.replace(new RegExp(`^${alias}[:\\s-]*`, "i"), "");

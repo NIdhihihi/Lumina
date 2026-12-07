@@ -5,16 +5,9 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Badge } from "@/components/ui/badge";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
-import { Code2, Pin, Copy, Check, FileCode, AlertTriangle, Eye } from "lucide-react";
+import { Code2, Pin, Copy, Check, FileCode } from "lucide-react";
 import { toast } from "sonner";
+import { BoardConflictBanner } from "@/components/collaboration/board-conflict-banner";
 import type { BoardSaveResult } from "@/app/hub/page";
 
 export interface PasteboardSnippet {
@@ -190,87 +183,44 @@ export function Pasteboard({
 
       <CardContent className="p-0 flex-1 flex flex-col">
         {hasConflict && (
-          <div className="p-2.5 border-b bg-amber-500/10 border-amber-500/30 flex flex-wrap items-center justify-between gap-2 text-xs">
-            <span className="flex items-center gap-1.5 text-amber-600 dark:text-amber-400 font-medium">
-              <AlertTriangle className="w-4 h-4 shrink-0" />
-              {inspectedVersion === null
-                ? `Pasteboard updated remotely to v${serverVersion}. Inspect Remote v${serverVersion} before keeping your draft.`
-                : inspectedVersion !== serverVersion
-                ? `Remote pasteboard advanced to v${serverVersion} (last reviewed v${inspectedVersion}). Inspect Remote v${serverVersion} before keeping your draft.`
-                : `Inspected remote pasteboard v${serverVersion}. Your draft is preserved.`}
-            </span>
-            <div className="flex items-center gap-1.5">
-              <Button
-                size="sm"
-                variant="secondary"
-                className="h-7 text-xs"
-                onClick={() => {
-                  setInspectedVersion(serverVersion);
-                  setInspectedRemoteSnippet(initialSnippet ?? null);
-                  setShowRemotePreview(true);
-                }}
-              >
-                <Eye className="w-3.5 h-3.5 mr-1" /> Inspect Remote v{serverVersion}
-              </Button>
-              <Button
-                size="sm"
-                variant="outline"
-                className="h-7 text-xs"
-                onClick={() => {
-                  setSnippet(initialSnippet ?? createDefaultSnippet(currentUser));
-                  baseVersionRef.current = serverVersion;
-                  isDirtyRef.current = false;
-                  hasConflictRef.current = false;
-                  setHasConflict(false);
-                  setInspectedVersion(null);
-                  setShowRemotePreview(false);
-                }}
-              >
-                Load Remote v{serverVersion}
-              </Button>
-              <Button
-                size="sm"
-                variant="default"
-                disabled={inspectedVersion !== serverVersion}
-                className="h-7 text-xs"
-                onClick={() => {
-                  if (inspectedVersion !== serverVersion) return;
-                  baseVersionRef.current = inspectedVersion;
-                  isDirtyRef.current = true;
-                  hasConflictRef.current = false;
-                  setHasConflict(false);
-                  setInspectedVersion(null);
-                  setShowRemotePreview(false);
-                  toast.info(`Draft kept (synced to v${inspectedVersion}). Click Pin to Chat again to save.`);
-                }}
-              >
-                {inspectedVersion !== null
-                  ? `Keep Draft (Re-sync v${inspectedVersion})`
-                  : "Keep Draft (Inspect First)"}
-              </Button>
-            </div>
-          </div>
-        )}
-        <Dialog open={showRemotePreview && hasConflict} onOpenChange={setShowRemotePreview}>
-          <DialogContent className="max-w-2xl">
-            <DialogHeader>
-              <DialogTitle>
-                Remote Pasteboard (v{inspectedVersion})
-                {inspectedRemoteSnippet?.title ? ` — ${inspectedRemoteSnippet.title}` : ""}
-              </DialogTitle>
-              <DialogDescription>
-                Read-only preview ({inspectedRemoteSnippet?.language ?? "default"}
-                {inspectedRemoteSnippet?.lastEditedBy
-                  ? ` · by ${inspectedRemoteSnippet.lastEditedBy}`
-                  : ""}
-                ). Your local draft remains untouched.
-              </DialogDescription>
-            </DialogHeader>
+          <BoardConflictBanner
+            boardLabel="Pasteboard"
+            serverVersion={serverVersion}
+            inspectedVersion={inspectedVersion}
+            showRemotePreview={showRemotePreview}
+            onShowRemotePreviewChange={setShowRemotePreview}
+            onInspectRemote={() => {
+              setInspectedVersion(serverVersion);
+              setInspectedRemoteSnippet(initialSnippet ?? null);
+              setShowRemotePreview(true);
+            }}
+            onLoadRemote={() => {
+              setSnippet(initialSnippet ?? createDefaultSnippet(currentUser));
+              baseVersionRef.current = serverVersion;
+              isDirtyRef.current = false;
+              hasConflictRef.current = false;
+              setHasConflict(false);
+              setInspectedVersion(null);
+              setShowRemotePreview(false);
+            }}
+            onKeepDraft={() => {
+              if (inspectedVersion !== serverVersion) return;
+              baseVersionRef.current = inspectedVersion;
+              isDirtyRef.current = true;
+              hasConflictRef.current = false;
+              setHasConflict(false);
+              setInspectedVersion(null);
+              setShowRemotePreview(false);
+              toast.info(`Draft kept (synced to v${inspectedVersion}). Click Pin to Chat again to save.`);
+            }}
+            previewTitle={`Remote Pasteboard (v${inspectedVersion})${inspectedRemoteSnippet?.title ? ` — ${inspectedRemoteSnippet.title}` : ""}`}
+            previewDescription={`Read-only preview (${inspectedRemoteSnippet?.language ?? "default"}${inspectedRemoteSnippet?.lastEditedBy ? ` · by ${inspectedRemoteSnippet.lastEditedBy}` : ""}). Your local draft remains untouched.`}
+          >
             <pre className="max-h-80 overflow-auto rounded-md border bg-muted/40 p-3 text-xs font-mono whitespace-pre-wrap">
               {(inspectedRemoteSnippet ?? createDefaultSnippet(currentUser)).code}
             </pre>
-          </DialogContent>
-        </Dialog>
+          </BoardConflictBanner>
+        )}
         {/* Subheader bar with title and language selector */}
         <div className="p-2 border-b bg-accent/20 flex items-center justify-between gap-3 text-xs">
           <div className="flex items-center gap-2 flex-1">

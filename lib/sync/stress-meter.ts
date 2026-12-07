@@ -1,3 +1,4 @@
+import { DAY_NAMES as FULL_DAY_NAMES } from "@/lib/constants";
 import type { Exam, Task, ClassSession } from "@/lib/types";
 import type { ScannedDeadline } from "./scanner";
 
@@ -32,7 +33,7 @@ export function calculateDailyStress(
   tasks: Task[] = [],
   timetable: ClassSession[] = []
 ): StressMeterSummary {
-  const DAY_NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  const DAY_NAMES = FULL_DAY_NAMES.map((day) => day.slice(0, 3));
   const days: DayStress[] = [];
 
   let totalCollisions = 0;

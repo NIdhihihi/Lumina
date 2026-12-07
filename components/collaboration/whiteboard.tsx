@@ -5,25 +5,14 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
-import { 
-  Pin, 
-  Trash2, 
-  Move, 
-  Plus, 
-  Sparkles, 
+  Pin,
+  Trash2,
+  Plus,
   RotateCcw,
   Cpu,
-  Share2,
-  AlertTriangle,
-  Eye
 } from "lucide-react";
 import { toast } from "sonner";
+import { BoardConflictBanner } from "@/components/collaboration/board-conflict-banner";
 import type { BoardSaveResult } from "@/app/hub/page";
 
 export interface GateNode {
@@ -33,13 +22,6 @@ export interface GateNode {
   y: number;
   label: string;
   color: string;
-}
-
-export interface WireConnection {
-  id: string;
-  fromId: string;
-  toId: string;
-  label?: string;
 }
 
 export interface WhiteboardPinPayload {
@@ -84,7 +66,6 @@ export function Whiteboard({
   const [inspectedVersion, setInspectedVersion] = useState<number | null>(null);
   const [inspectedRemoteGates, setInspectedRemoteGates] = useState<GateNode[]>(initialGates ?? []);
 
-  const [activeTool, setActiveTool] = useState<"select" | "wire">("select");
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const [dragOffset, setDragOffset] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
   const [selectedGate, setSelectedGate] = useState<string | null>(null);
@@ -328,71 +309,35 @@ export function Whiteboard({
 
       <CardContent className="p-0 flex-1 flex flex-col">
         {hasConflict && (
-          <div className="p-2.5 border-b bg-amber-500/10 border-amber-500/30 flex flex-wrap items-center justify-between gap-2 text-xs">
-            <span className="flex items-center gap-1.5 text-amber-600 dark:text-amber-400 font-medium">
-              <AlertTriangle className="w-4 h-4 shrink-0" />
-              {inspectedVersion === null
-                ? `Whiteboard updated remotely to v${serverVersion}. Inspect Remote v${serverVersion} before keeping your draft.`
-                : inspectedVersion !== serverVersion
-                ? `Remote whiteboard advanced to v${serverVersion} (last reviewed v${inspectedVersion}). Inspect Remote v${serverVersion} before keeping your draft.`
-                : `Inspected remote whiteboard v${serverVersion}. Your local draft is preserved.`}
-            </span>
-            <div className="flex items-center gap-1.5">
-              <Button
-                size="sm"
-                variant="secondary"
-                className="h-7 text-xs"
-                onClick={() => {
-                  setInspectedVersion(serverVersion);
-                  setInspectedRemoteGates(initialGates ?? []);
-                  setShowRemotePreview(true);
-                }}
-              >
-                <Eye className="w-3.5 h-3.5 mr-1" /> Inspect Remote v{serverVersion}
-              </Button>
-              <Button
-                size="sm"
-                variant="outline"
-                className="h-7 text-xs"
-                onClick={() => {
-                  setShowRemotePreview(false);
-                  setInspectedVersion(null);
-                  applyServerGates(initialGates ?? [], serverVersion);
-                }}
-              >
-                Load Remote v{serverVersion}
-              </Button>
-              <Button
-                size="sm"
-                variant="default"
-                disabled={inspectedVersion !== serverVersion}
-                className="h-7 text-xs"
-                onClick={() => {
-                  if (inspectedVersion !== serverVersion) return;
-                  baseVersionRef.current = inspectedVersion;
-                  isDirtyRef.current = true;
-                  hasConflictRef.current = false;
-                  setHasConflict(false);
-                  setInspectedVersion(null);
-                  setShowRemotePreview(false);
-                  toast.info(`Draft kept (synced to v${inspectedVersion}). Click Pin to Chat again to save.`);
-                }}
-              >
-                {inspectedVersion !== null
-                  ? `Keep Draft (Re-sync v${inspectedVersion})`
-                  : "Keep Draft (Inspect First)"}
-              </Button>
-            </div>
-          </div>
-        )}
-        <Dialog open={showRemotePreview && hasConflict} onOpenChange={setShowRemotePreview}>
-          <DialogContent className="max-w-lg">
-            <DialogHeader>
-              <DialogTitle>Remote Whiteboard (v{inspectedVersion})</DialogTitle>
-              <DialogDescription>
-                Read-only preview of the server gates. Your local draft remains untouched.
-              </DialogDescription>
-            </DialogHeader>
+          <BoardConflictBanner
+            boardLabel="Whiteboard"
+            serverVersion={serverVersion}
+            inspectedVersion={inspectedVersion}
+            showRemotePreview={showRemotePreview}
+            onShowRemotePreviewChange={setShowRemotePreview}
+            onInspectRemote={() => {
+              setInspectedVersion(serverVersion);
+              setInspectedRemoteGates(initialGates ?? []);
+              setShowRemotePreview(true);
+            }}
+            onLoadRemote={() => {
+              setShowRemotePreview(false);
+              setInspectedVersion(null);
+              applyServerGates(initialGates ?? [], serverVersion);
+            }}
+            onKeepDraft={() => {
+              if (inspectedVersion !== serverVersion) return;
+              baseVersionRef.current = inspectedVersion;
+              isDirtyRef.current = true;
+              hasConflictRef.current = false;
+              setHasConflict(false);
+              setInspectedVersion(null);
+              setShowRemotePreview(false);
+              toast.info(`Draft kept (synced to v${inspectedVersion}). Click Pin to Chat again to save.`);
+            }}
+            previewTitle={`Remote Whiteboard (v${inspectedVersion})`}
+            previewDescription="Read-only preview of the server gates. Your local draft remains untouched."
+          >
             <div className="max-h-72 overflow-y-auto space-y-2 text-xs">
               {inspectedRemoteGates.length === 0 ? (
                 <p className="text-muted-foreground py-4 text-center">
@@ -415,8 +360,8 @@ export function Whiteboard({
                 ))
               )}
             </div>
-          </DialogContent>
-        </Dialog>
+          </BoardConflictBanner>
+        )}
         {/* Toolbar */}
         <div className="p-2 border-b bg-accent/20 flex flex-wrap items-center gap-2">
           <span className="text-[11px] font-semibold text-muted-foreground mr-1">Add Logic Gate:</span>

@@ -1,23 +1,19 @@
 "use client";
 
 import { useState } from "react";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
-import { 
-  Sparkles, 
-  TrendingUp, 
-  TrendingDown, 
-  Coffee, 
-  Wallet, 
-  ShieldCheck, 
+import {
+  Sparkles,
+  TrendingUp,
+  TrendingDown,
+  Coffee,
   Share2,
-  Calendar
 } from "lucide-react";
 import { generateWeeklyStudentWrap, type ExpenseRecord, type StudentWrapSummary } from "@/lib/expenses/student-wrap";
 import { toast } from "sonner";
-import { cn } from "@/lib/utils";
 
 interface WeeklyStudentWrapModalProps {
   expenses: ExpenseRecord[];
@@ -25,7 +21,7 @@ interface WeeklyStudentWrapModalProps {
 
 export function WeeklyStudentWrapModal({ expenses }: WeeklyStudentWrapModalProps) {
   const [open, setOpen] = useState(false);
-  const wrap: StudentWrapSummary = generateWeeklyStudentWrap(expenses, new Date(), 2);
+  const wrap: StudentWrapSummary = generateWeeklyStudentWrap(expenses, new Date(), 0);
 
   const handleShare = () => {
     navigator.clipboard.writeText(
@@ -42,6 +38,10 @@ export function WeeklyStudentWrapModal({ expenses }: WeeklyStudentWrapModalProps
         </Button>
       </DialogTrigger>
       <DialogContent className="max-w-md p-0 overflow-hidden border-2">
+        <DialogHeader className="sr-only">
+          <DialogTitle>Weekly Student Wrap</DialogTitle>
+          <DialogDescription>Summary of spending categories and essentials ratio.</DialogDescription>
+        </DialogHeader>
         {/* Story Header Banner with Gradient */}
         <div className="bg-gradient-to-br from-indigo-600 via-purple-600 to-pink-500 p-6 text-white text-center space-y-2 relative">
           <Badge className="bg-white/20 hover:bg-white/30 text-white text-[10px] uppercase tracking-wider backdrop-blur-sm border-none">
@@ -81,19 +81,20 @@ export function WeeklyStudentWrapModal({ expenses }: WeeklyStudentWrapModalProps
             <Progress value={wrap.goodRatioPercent} className="h-2.5 bg-destructive/20" />
           </div>
 
-          {/* Cooling Day Savings Card */}
-          <div className="p-3 rounded-lg border bg-emerald-500/10 border-emerald-500/20 flex items-center justify-between text-xs">
-            <div className="flex items-center gap-2">
-              <Coffee className="w-4 h-4 text-emerald-500 shrink-0" />
-              <div>
-                <p className="font-semibold text-foreground">Cooling Day Savings</p>
-                <p className="text-[11px] text-muted-foreground">Saved by staying local on safe bunk days</p>
+          {wrap.coolingDaySavings > 0 && (
+            <div className="p-3 rounded-lg border bg-emerald-500/10 border-emerald-500/20 flex items-center justify-between text-xs">
+              <div className="flex items-center gap-2">
+                <Coffee className="w-4 h-4 text-emerald-500 shrink-0" />
+                <div>
+                  <p className="font-semibold text-foreground">Cooling Day Savings</p>
+                  <p className="text-[11px] text-muted-foreground">Saved by staying local on safe bunk days</p>
+                </div>
               </div>
+              <span className="text-base font-bold font-mono text-emerald-600 dark:text-emerald-400">
+                +₹{wrap.coolingDaySavings}
+              </span>
             </div>
-            <span className="text-base font-bold font-mono text-emerald-600 dark:text-emerald-400">
-              +₹{wrap.coolingDaySavings}
-            </span>
-          </div>
+          )}
 
           {/* Top Categories */}
           <div className="space-y-2">

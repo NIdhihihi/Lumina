@@ -13,6 +13,18 @@ import { StudyPlan } from "@/components/ai/StudyPlan";
 import { useSearchParams } from "next/navigation";
 import { toast } from "sonner";
 
+function renderInlineBold(text: string) {
+  return text.split(/(\*\*[^*]+\*\*)/g).map((part, idx) =>
+    part.startsWith("**") && part.endsWith("**") && part.length > 4 ? (
+      <strong key={idx} className="font-semibold">
+        {part.slice(2, -2)}
+      </strong>
+    ) : (
+      part
+    )
+  );
+}
+
 const SUGGESTED_PROMPTS = [
   "What is the 75% attendance policy for exams?",
   "Explain the Pumping Lemma from my TOC notes",
@@ -37,7 +49,7 @@ function AIChatContent() {
     fetchChatHistory();
     fetchNotes();
     fetch("/api/ai/index", { method: "POST" }).catch(() => undefined);
-  }, []);
+  }, [fetchChatHistory, fetchNotes]);
 
   const scrollToBottom = (smooth = true) => {
     if (messagesContainerRef.current) {
@@ -123,10 +135,10 @@ function AIChatContent() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 shrink-0">
         <div>
           <div className="flex items-center gap-2">
-            <h2 className="text-2xl sm:text-3xl font-bold tracking-tight">Offline Second Brain (RAG)</h2>
+            <h2 className="text-2xl sm:text-3xl font-bold tracking-tight">AI Study Copilot</h2>
             <Badge variant="outline" className="border-emerald-500/40 text-emerald-500 bg-emerald-500/10 gap-1 text-xs">
               <ShieldCheck className="w-3.5 h-3.5" />
-              Local Second Brain
+              Local RAG
             </Badge>
           </div>
           <p className="text-muted-foreground text-xs sm:text-sm mt-0.5">
@@ -194,7 +206,7 @@ function AIChatContent() {
                   </div>
                   <div className="max-w-[85%] space-y-2">
                     <div className="bg-muted px-4 py-3 rounded-2xl rounded-tl-none shadow-sm text-sm whitespace-pre-wrap leading-relaxed">
-                      {chat.response}
+                      {renderInlineBold(chat.response)}
                     </div>
 
                     {chat.sources?.length ? (

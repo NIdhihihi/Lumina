@@ -23,9 +23,7 @@ export interface FocusSessionState {
   totalDuration: number;
   topic: string;
   distractionCount: number;
-  petMood: "happy" | "focused" | "angry" | "jealous" | "celebrating";
-  petSpeech: string;
-  isPetEnabled: boolean;
+  cognitiveDebt: number;
 }
 
 const DEFAULT_PROFILE: StudentProfile = {
@@ -43,9 +41,7 @@ const DEFAULT_FOCUS_SESSION: FocusSessionState = {
   totalDuration: 25 * 60,
   topic: "Deep Study",
   distractionCount: 0,
-  petMood: "focused",
-  petSpeech: "I'm your Study Demon! Lock in and let's get that GPA! ⚡",
-  isPetEnabled: true,
+  cognitiveDebt: 0,
 };
 
 interface LuminaState {
@@ -56,19 +52,16 @@ interface LuminaState {
   tasks: Task[];
   chatHistory: ChatMessage[];
   timetable: ClassSession[];
-  isRagPaused: boolean;
   focusSession: FocusSessionState;
   updateProfile: (profile: Partial<StudentProfile>) => void;
-  setRagPaused: (paused: boolean) => void;
   startFocus: (durationMinutes?: number, topic?: string) => void;
   pauseFocus: () => void;
   resumeFocus: () => void;
   stopFocus: () => void;
   updateFocusTimeLeft: (timeLeft: number) => void;
-  recordDistraction: (speech?: string) => void;
-  setPetMood: (mood: FocusSessionState["petMood"], speech?: string) => void;
-  togglePetEnabled: () => void;
-  setPetEnabled: (enabled: boolean) => void;
+  setFocusMode: (mode: FocusSessionState["mode"], timeLeft: number) => void;
+  recordDistraction: () => void;
+  setFocusDebt: (debt: number) => void;
   fetchNotes: () => Promise<void>;
   fetchAttendance: () => Promise<void>;
   fetchExpenses: () => Promise<void>;
@@ -86,7 +79,6 @@ export const useLuminaStore = create<LuminaState>((set, get) => ({
   tasks: [],
   chatHistory: [],
   timetable: [],
-  isRagPaused: false,
   focusSession: DEFAULT_FOCUS_SESSION,
 
   startFocus: (durationMinutes = 25, topic = "Deep Study") => {
@@ -99,8 +91,6 @@ export const useLuminaStore = create<LuminaState>((set, get) => ({
         totalDuration: durationMinutes * 60,
         topic,
         distractionCount: 0,
-        petMood: "focused",
-        petSpeech: "Locked in! I'll be watching your screen! 😼🔥",
       },
     }));
   },
@@ -121,8 +111,7 @@ export const useLuminaStore = create<LuminaState>((set, get) => ({
     set((state) => ({
       focusSession: {
         ...DEFAULT_FOCUS_SESSION,
-        isActive: false,
-        isPetEnabled: state.focusSession.isPetEnabled,
+        cognitiveDebt: state.focusSession.cognitiveDebt,
       },
     }));
   },
@@ -133,41 +122,32 @@ export const useLuminaStore = create<LuminaState>((set, get) => ({
     }));
   },
 
-  recordDistraction: (speech) => {
+  setFocusMode: (mode, timeLeft) => {
+    set((state) => ({
+      focusSession: {
+        ...state.focusSession,
+        isActive: false,
+        mode,
+        timeLeft,
+        totalDuration: timeLeft,
+      },
+    }));
+  },
+
+  recordDistraction: () => {
     set((state) => ({
       focusSession: {
         ...state.focusSession,
         distractionCount: state.focusSession.distractionCount + 1,
-        petMood: "angry",
-        petSpeech: speech || "HEY! Your screen disagrees! GET BACK TO WORK! 😾💥",
       },
     }));
   },
 
-  setPetMood: (mood, speech) => {
+  setFocusDebt: (cognitiveDebt: number) => {
     set((state) => ({
       focusSession: {
         ...state.focusSession,
-        petMood: mood,
-        ...(speech ? { petSpeech: speech } : {}),
-      },
-    }));
-  },
-
-  togglePetEnabled: () => {
-    set((state) => ({
-      focusSession: {
-        ...state.focusSession,
-        isPetEnabled: !state.focusSession.isPetEnabled,
-      },
-    }));
-  },
-
-  setPetEnabled: (enabled: boolean) => {
-    set((state) => ({
-      focusSession: {
-        ...state.focusSession,
-        isPetEnabled: enabled,
+        cognitiveDebt,
       },
     }));
   },
@@ -181,8 +161,6 @@ export const useLuminaStore = create<LuminaState>((set, get) => ({
       return { profile: next };
     });
   },
-
-  setRagPaused: (paused: boolean) => set({ isRagPaused: paused }),
 
   fetchNotes: async () => {
     try {
@@ -255,6 +233,7 @@ export const useLuminaStore = create<LuminaState>((set, get) => ({
       throw new Error(payload?.error || `Reset failed (HTTP ${res.status})`);
     }
     await Promise.all([
+      get().fetchAttendance(),
       get().fetchNotes(),
       get().fetchExpenses(),
       get().fetchTasks(),

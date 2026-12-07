@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Smile, Coffee, Flame, ArrowRight } from "lucide-react";
 import { useLuminaStore } from "@/hooks/use-lumina-store";
+import { classesCanMiss } from "@/lib/ai/tools/attendance";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
 
@@ -23,11 +24,7 @@ export function CoolingDayWidget() {
   }, []);
 
   const safeAttendance = Array.isArray(attendance) ? attendance : [];
-  const canBunk = safeAttendance.some((s) => {
-    if (s?.total === 0) return false;
-    const safeBunks = Math.floor((s?.attended || 0) / 0.75 - (s?.total || 0));
-    return safeBunks > 1;
-  });
+  const canBunk = safeAttendance.some((s) => s?.total > 0 && classesCanMiss(s) > 1);
 
   const isCollision = stressStatus === "collision";
   const isCooling = canBunk && !isCollision;

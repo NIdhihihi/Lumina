@@ -5,10 +5,10 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Calendar as CalendarIcon, Mail, Flame, Sparkles, Filter, CheckCircle2 } from "lucide-react";
+import { Calendar as CalendarIcon, GraduationCap, Mail } from "lucide-react";
 import { StressHeatmap } from "@/components/calendar/stress-heatmap";
 import { MoodleClassroomSyncDialog } from "@/components/calendar/moodle-classroom-sync-dialog";
-import { calculateDailyStress, type StressMeterSummary } from "@/lib/sync/stress-meter";
+import type { StressMeterSummary } from "@/lib/sync/stress-meter";
 import { toast } from "sonner";
 import type { AcademicEmail, ScannedDeadline } from "@/lib/sync/scanner";
 
@@ -37,26 +37,9 @@ export default function CalendarPage() {
   };
 
   useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      try {
-        const res = await fetch("/api/sync/gmail-calendar");
-        if (res.ok && !cancelled) {
-          const data = await res.json();
-          setSummary(data.stressSummary);
-          setEmails(data.emails || []);
-          setScannedDeadlines(data.scannedDeadlines || []);
-          setLastSynced(data.lastSynced || new Date().toISOString());
-        }
-      } catch {
-        if (!cancelled) {
-          toast.error("Failed to load deadline scan data.");
-        }
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
+    queueMicrotask(() => {
+      void loadSyncData();
+    });
   }, []);
 
   const handleManualSync = async () => {
@@ -100,8 +83,8 @@ export default function CalendarPage() {
             onClick={() => setMoodleOpen(true)}
             className="text-xs h-9 border-primary/40 hover:border-primary text-primary gap-1.5"
           >
-            <Sparkles className="w-3.5 h-3.5 text-amber-500" />
-            Import Moodle / Demo Feeds
+            <GraduationCap className="w-3.5 h-3.5" />
+            Import Moodle Calendar
           </Button>
 
           <Tabs value={activeTab} onValueChange={setActiveTab}>

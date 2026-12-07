@@ -1,10 +1,10 @@
 import { NextResponse } from "next/server";
-import { writeJSON } from "@/server/db";
+import { withFileLock, writeJSON } from "@/server/db";
 import { guardMutationRequest } from "@/lib/security/api-auth";
 
 export const runtime = "nodejs";
 
-const ALLOWED_TARGETS = new Set(["all", "tasks", "expenses", "notes", "timetable", "chat"]);
+const ALLOWED_TARGETS = new Set(["all", "attendance", "tasks", "expenses", "notes", "timetable", "chat"]);
 const RESET_CONFIRMATION_TOKEN = "RESET_LUMINA_DATA";
 
 export async function POST(request: Request) {
@@ -29,22 +29,20 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Invalid reset target." }, { status: 400 });
     }
 
-    if (target === "all" || target === "tasks") {
-      writeJSON("tasks.json", []);
-    }
-    if (target === "all" || target === "expenses") {
-      writeJSON("expenses.json", []);
-    }
+    const clearFile = (filename: string) =>
+      withFileLock(filename, async () => {
+        writeJSON(filename, []);
+      });
+
+    if (target === "all" || target === "attendance") await clearFile("attendance.json");
+    if (target === "all" || target === "tasks") await clearFile("tasks.json");
+    if (target === "all" || target === "expenses") await clearFile("expenses.json");
     if (target === "all" || target === "notes") {
-      writeJSON("notes.json", []);
-      writeJSON("vectors.json", []);
+      await clearFile("notes.json");
+      await clearFile("vectors.json");
     }
-    if (target === "all" || target === "timetable") {
-      writeJSON("timetable.json", []);
-    }
-    if (target === "all" || target === "chat") {
-      writeJSON("chat-history.json", []);
-    }
+    if (target === "all" || target === "timetable") await clearFile("timetable.json");
+    if (target === "all" || target === "chat") await clearFile("chat-history.json");
 
     return NextResponse.json({ success: true, target });
   } catch {

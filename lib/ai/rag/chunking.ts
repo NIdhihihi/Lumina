@@ -4,17 +4,6 @@ const APPROX_CHARS_PER_TOKEN = 4;
 const CHUNK_SIZE_TOKENS = 500;
 const CHUNK_OVERLAP_TOKENS = 80;
 
-function splitIntoParagraphs(text: string): string[] {
-  return text
-   .split(/\n{2,}/)
-    .map((part) => part.trim())
-    .filter(Boolean);
-}
-
-function estimateTokens(text: string): number {
-  return Math.ceil(text.length / APPROX_CHARS_PER_TOKEN);
-}
-
 function chunkText(
   text: string,
   metadataBase: Omit<TextChunk["metadata"], "chunkIndex">
@@ -86,16 +75,4 @@ export function chunkNote(note: Note): TextChunk[] {
 
 export function chunkNotes(notes: Note[]): TextChunk[] {
   return notes.flatMap(chunkNote);
-}
-
-export function estimatePageFromOffset(fullText: string, offset: number, totalPages?: number): number | undefined {
-  if (!totalPages || totalPages <= 0 || fullText.length === 0) return undefined;
-  const ratio = offset / fullText.length;
-  return Math.max(1, Math.min(totalPages, Math.ceil(ratio * totalPages)));
-}
-
-export function splitIntoParagraphChunks(text: string): string[] {
-  const paragraphs = splitIntoParagraphs(text);
-  if (paragraphs.length === 0) return [text];
-  return paragraphs.filter((p) => estimateTokens(p) <= CHUNK_SIZE_TOKENS * 1.5);
 }

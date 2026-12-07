@@ -152,16 +152,6 @@ export async function embedText(text: string): Promise<EmbeddingResult> {
   }
 }
 
-export async function embedTexts(texts: string[]): Promise<EmbeddingResult[] | { ok: false; error: string }> {
-  const results: EmbeddingResult[] = [];
-  for (const text of texts) {
-    const result = await embedText(text);
-    if (!result.ok) return result;
-    results.push(result);
-  }
-  return results;
-}
-
 export function cosineSimilarity(a: number[], b: number[]): number {
   if (a.length === 0 || b.length === 0 || a.length !== b.length) return 0;
 

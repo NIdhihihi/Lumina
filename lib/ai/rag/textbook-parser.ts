@@ -1,39 +1,10 @@
+import { extractPdfPages, type PdfPageText } from "@/lib/pdf/extract-text";
 import type { NoteAttachment } from "@/lib/types";
 
-export interface ExtractedPage {
-  pageNumber: number;
-  text: string;
-}
+export type ExtractedPage = PdfPageText;
 
-/**
- * Extracts text page by page from an uploaded textbook PDF using pdfjs-dist.
- * Runs completely client-side in the browser, keeping textbook content offline.
- */
 export async function extractPagesFromPDF(file: File): Promise<ExtractedPage[]> {
-  const arrayBuffer = await file.arrayBuffer();
-  const pdfjs = await import("pdfjs-dist");
-
-  if (!pdfjs.GlobalWorkerOptions.workerSrc) {
-    pdfjs.GlobalWorkerOptions.workerSrc = "/workers/pdf.worker.min.mjs";
-  }
-
-  const loadingTask = pdfjs.getDocument({ data: new Uint8Array(arrayBuffer) });
-  const pdfDoc = await loadingTask.promise;
-  const pages: ExtractedPage[] = [];
-
-  for (let pageNum = 1; pageNum <= pdfDoc.numPages; pageNum++) {
-    const page = await pdfDoc.getPage(pageNum);
-    const content = await page.getTextContent();
-    const strings = content.items
-      .map((item) => ("str" in item && typeof item.str === "string" ? item.str : ""))
-      .filter(Boolean);
-    const text = strings.join(" ").trim();
-    if (text) {
-      pages.push({ pageNumber: pageNum, text });
-    }
-  }
-
-  return pages;
+  return extractPdfPages(file);
 }
 
 export function pagesToNoteAttachments(fileName: string, pages: ExtractedPage[]): NoteAttachment[] {

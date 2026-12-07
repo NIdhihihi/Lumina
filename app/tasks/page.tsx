@@ -1,18 +1,14 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { 
-  Plus, 
-  Trash2, 
-  CheckCircle2, 
-  Clock, 
-  Target, 
-  Users, 
-  Layers, 
-  ArrowRight, 
-  Sparkles,
+import {
+  Plus,
+  Trash2,
+  CheckCircle2,
+  Clock,
+  Target,
+  Layers,
   Zap,
-  Filter
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -29,8 +25,8 @@ import type { Task } from "@/lib/types";
 const COLUMNS = [
   {
     id: "want_to_do",
-    label: "What I Want to Do",
-    subtitle: "Bridging goals to execution",
+    label: "To Do",
+    subtitle: "Planned tasks",
     icon: Target,
     color: "text-blue-500",
     bgClass: "border-blue-500/20 bg-blue-500/5",
@@ -38,8 +34,8 @@ const COLUMNS = [
   },
   {
     id: "doing",
-    label: "What I am Doing",
-    subtitle: "Active daily execution",
+    label: "In Progress",
+    subtitle: "Currently working on",
     icon: Zap,
     color: "text-amber-500",
     bgClass: "border-amber-500/20 bg-amber-500/5",
@@ -48,7 +44,7 @@ const COLUMNS = [
   {
     id: "done",
     label: "Completed",
-    subtitle: "Delivered & verified",
+    subtitle: "Finished tasks",
     icon: CheckCircle2,
     color: "text-green-500",
     bgClass: "border-green-500/20 bg-green-500/5",
@@ -56,23 +52,9 @@ const COLUMNS = [
   },
 ];
 
-const DEFAULT_PROJECTS = [
-  "Digital Systems Lab",
-  "SE Project Phase 2",
-  "Coursework Sprint",
-];
-
 export default function TasksPage() {
   const { tasks, fetchTasks, profile } = useLuminaStore();
   const primaryName = profile.name || "You";
-
-  const teamMembers = [
-    { name: primaryName, avatar: "👤" },
-    ...[
-      { name: "Alex", avatar: "👨‍💻" },
-      { name: "Priya", avatar: "👩‍💻" },
-    ].filter((m) => m.name.toLowerCase() !== primaryName.toLowerCase()),
-  ];
 
   const [isAdding, setIsAdding] = useState(false);
   const [selectedProject, setSelectedProject] = useState<string>("all");
@@ -83,21 +65,25 @@ export default function TasksPage() {
     description: "",
     status: "want_to_do" as "want_to_do" | "doing" | "done",
     priority: "medium" as "low" | "medium" | "high",
-    projectName: "Digital Systems Lab",
-    phase: "Phase 2: Logic Synthesis",
+    projectName: "",
+    phase: "",
     assigneeName: primaryName,
     dueDate: "",
   });
 
   useEffect(() => {
     fetchTasks();
-  }, []);
+  }, [fetchTasks]);
 
   const safeTasks: Task[] = Array.isArray(tasks) ? tasks : [];
 
-  // Build unique assignee options from both team roster and existing task records
+  const projectOptions = Array.from(
+    new Set(safeTasks.map((t) => t.projectName).filter((p): p is string => Boolean(p && p.trim())))
+  );
+
+  // Build unique assignee options from current profile and existing task records
   const filterAssigneeMap = new Map<string, string>();
-  teamMembers.forEach((m) => filterAssigneeMap.set(m.name, m.avatar));
+  filterAssigneeMap.set(primaryName, "👤");
   safeTasks.forEach((t) => {
     if (t.assignee?.name && !filterAssigneeMap.has(t.assignee.name)) {
       filterAssigneeMap.set(t.assignee.name, t.assignee.avatar || "👤");
@@ -130,8 +116,8 @@ export default function TasksPage() {
   const handleAddTask = async () => {
     if (!newTask.title.trim()) return;
 
-    const assignee = teamMembers.find((m) => m.name === newTask.assigneeName) || {
-      name: primaryName,
+    const assignee = filterAssigneeOptions.find((m) => m.name === newTask.assigneeName) || {
+      name: newTask.assigneeName.trim() || primaryName,
       avatar: "👤",
     };
 
@@ -140,8 +126,8 @@ export default function TasksPage() {
       description: newTask.description.trim() || undefined,
       status: newTask.status,
       priority: newTask.priority,
-      projectName: newTask.projectName,
-      phase: newTask.phase,
+      projectName: newTask.projectName.trim() || undefined,
+      phase: newTask.phase.trim() || undefined,
       assignee,
       dueDate: newTask.dueDate || undefined,
     };
@@ -154,15 +140,15 @@ export default function TasksPage() {
       });
 
       if (res.ok) {
-        toast.success(`Task added to ${newTask.status === "doing" ? "What I am Doing" : "What I Want to Do"}!`);
+        toast.success("Task added");
         setIsAdding(false);
         setNewTask({
           title: "",
           description: "",
           status: "want_to_do",
           priority: "medium",
-          projectName: "Digital Systems Lab",
-          phase: "Phase 2: Logic Synthesis",
+          projectName: "",
+          phase: "",
           assigneeName: primaryName,
           dueDate: "",
         });
@@ -212,21 +198,16 @@ export default function TasksPage() {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
-          <div className="flex items-center gap-2">
-            <h2 className="text-3xl font-bold tracking-tight">Multi-User Kanban & Progress Engine</h2>
-            <Badge variant="outline" className="text-xs text-blue-500 border-blue-500/30">
-              Team Alignment
-            </Badge>
-          </div>
+          <h2 className="text-3xl font-bold tracking-tight">Tasks &amp; Kanban</h2>
           <p className="text-muted-foreground">
-            Categorize tasks into <strong>What I am Doing</strong> and <strong>What I Want to Do</strong> to bridge goals with daily execution.
+            Track assignments, lab sprints, and coursework progress.
           </p>
         </div>
 
         <Dialog open={isAdding} onOpenChange={setIsAdding}>
           <DialogTrigger asChild>
             <Button>
-              <Plus className="w-4 h-4 mr-2" /> New Team Task
+              <Plus className="w-4 h-4 mr-2" /> New Task
             </Button>
           </DialogTrigger>
           <DialogContent className="max-w-md">
@@ -325,7 +306,7 @@ export default function TasksPage() {
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      {teamMembers.map((m) => (
+                      {filterAssigneeOptions.map((m) => (
                         <SelectItem key={m.name} value={m.name}>
                           {m.avatar} {m.name}
                         </SelectItem>
@@ -381,7 +362,7 @@ export default function TasksPage() {
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">All Projects</SelectItem>
-                {DEFAULT_PROJECTS.map((p) => (
+                {projectOptions.map((p) => (
                   <SelectItem key={p} value={p}>
                     {p}
                   </SelectItem>
@@ -527,14 +508,14 @@ export default function TasksPage() {
                                 className="flex-1 text-[10px] h-7"
                                 onClick={() => handleUpdateStatus(task, "want_to_do")}
                               >
-                                🎯 Goals
+                                Move to To Do
                               </Button>
                               <Button
                                 size="sm"
                                 className="flex-1 text-[10px] h-7 bg-green-600 hover:bg-green-700 text-white"
                                 onClick={() => handleUpdateStatus(task, "done")}
                               >
-                                ✅ Complete
+                                Complete
                               </Button>
                             </div>
                           )}
@@ -546,7 +527,7 @@ export default function TasksPage() {
                               className="w-full text-[10px] h-6 text-muted-foreground hover:text-foreground"
                               onClick={() => handleUpdateStatus(task, "doing")}
                             >
-                              Reopen to Doing ⚡
+                              Reopen
                             </Button>
                           )}
                         </div>

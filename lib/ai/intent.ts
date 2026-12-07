@@ -1,3 +1,4 @@
+import { DAY_NAMES } from "@/lib/constants";
 import type { CopilotIntent } from "@/lib/types";
 
 const INTENT_RULES: { intent: CopilotIntent; patterns: RegExp[] }[] = [
@@ -76,11 +77,9 @@ export function extractMissingClassCount(message: string): number {
   return 1;
 }
 
-const DAY_NAMES = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
-
 export function extractDayOfWeek(message: string): number | undefined {
   const lower = message.toLowerCase();
-  const index = DAY_NAMES.findIndex((day) => lower.includes(day));
+  const index = DAY_NAMES.findIndex((day) => lower.includes(day.toLowerCase()));
   return index >= 0 ? index : undefined;
 }
 

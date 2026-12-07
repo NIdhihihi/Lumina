@@ -17,9 +17,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useLuminaStore } from "@/hooks/use-lumina-store";
-import { BatteryGuardianIndicator } from "@/components/battery/battery-guardian-indicator";
 import { ProfileSettingsDialog } from "@/components/settings/profile-settings-dialog";
-import { Button } from "@/components/ui/button";
 
 const items = [
   { icon: LayoutDashboard, label: "Dashboard", href: "/" },
@@ -63,21 +61,8 @@ export function Sidebar() {
         ))}
       </nav>
 
-      {/* Footer: Battery Guardian & Profile Settings */}
-      <div className="p-4 border-t space-y-2 shrink-0">
-        <div className="flex items-center justify-between gap-2">
-          <BatteryGuardianIndicator />
-          <Button
-            variant="ghost"
-            size="icon"
-            className="h-8 w-8 text-muted-foreground hover:text-foreground"
-            onClick={() => setShowProfileDialog(true)}
-            title="Profile Settings"
-          >
-            <Settings className="w-4 h-4" />
-          </Button>
-        </div>
-
+      {/* Footer: Profile Settings */}
+      <div className="p-4 border-t shrink-0">
         <button
           type="button"
           onClick={() => setShowProfileDialog(true)}
@@ -91,6 +76,7 @@ export function Sidebar() {
             <p className="text-xs font-semibold truncate leading-tight text-foreground">{profile.name || "Student"}</p>
             <p className="text-[10px] text-muted-foreground truncate">{profile.branch || "Computer Science"}</p>
           </div>
+          <Settings className="w-4 h-4 text-muted-foreground shrink-0" />
         </button>
       </div>
 

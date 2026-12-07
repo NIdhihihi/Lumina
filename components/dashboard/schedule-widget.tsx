@@ -2,23 +2,23 @@
 
 import { useEffect, useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Calendar, Clock, Check, X, Sparkles, BookOpen } from "lucide-react";
+import { Calendar, Clock, Check, X, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { useLuminaStore } from "@/hooks/use-lumina-store";
+import { DAY_NAMES } from "@/lib/constants";
+import { classesCanMiss, currentAttendancePercent } from "@/lib/ai/tools/attendance";
 import { toast } from "sonner";
 import Link from "next/link";
 import type { ClassSession, Subject } from "@/lib/types";
 
 export function ScheduleWidget({ className }: { className?: string }) {
-  const { timetable, attendance, fetchTimetable, fetchAttendance } = useLuminaStore();
+  const { timetable, attendance, fetchAttendance } = useLuminaStore();
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
     queueMicrotask(() => setMounted(true));
-    void fetchTimetable();
-    void fetchAttendance();
-  }, [fetchTimetable, fetchAttendance]);
+  }, []);
 
   const todayDay = new Date().getDay() as 0 | 1 | 2 | 3 | 4 | 5 | 6;
   const now = new Date();
@@ -84,7 +84,6 @@ export function ScheduleWidget({ className }: { className?: string }) {
     );
   }
 
-  const DAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
   const todayName = DAY_NAMES[todayDay];
 
   return (
@@ -119,14 +118,8 @@ export function ScheduleWidget({ className }: { className?: string }) {
             {todayClasses.map((item) => {
               const subject = safeAttendance.find((s) => s.id === item.subjectId);
               const subjectName = subject?.name || "Subject Lecture";
-              const percent =
-                subject && subject.total > 0
-                  ? Math.round((subject.attended / subject.total) * 100)
-                  : 0;
-              const safeBunks =
-                subject && subject.total > 0
-                  ? Math.max(0, Math.floor(subject.attended / 0.75 - subject.total))
-                  : 0;
+              const percent = subject ? currentAttendancePercent(subject) : 0;
+              const safeBunks = subject ? classesCanMiss(subject) : 0;
 
               const status = getClassStatus(item.startTime, item.endTime);
 
