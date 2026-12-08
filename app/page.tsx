@@ -8,7 +8,7 @@ import { TasksWidget } from "@/components/dashboard/tasks-widget";
 import { FocusWidget } from "@/components/dashboard/focus-widget";
 import { ScheduleWidget } from "@/components/dashboard/schedule-widget";
 import { CoolingDayWidget } from "@/components/dashboard/cooling-day-widget";
-import { AIRecommendationWidget } from "@/components/dashboard/ai-recommendation-widget";
+import { AttendanceAlertWidget } from "@/components/dashboard/attendance-alert-widget";
 
 export default function Dashboard() {
   const { profile, fetchAttendance, fetchExpenses, fetchTasks, fetchTimetable } = useLuminaStore();
@@ -39,7 +39,7 @@ export default function Dashboard() {
         <TasksWidget className="col-span-3" />
       </div>
 
-      <AIRecommendationWidget />
+      <AttendanceAlertWidget />
     </div>
   );
 }

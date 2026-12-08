@@ -20,7 +20,6 @@ import { useLuminaStore } from "@/hooks/use-lumina-store";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip, Legend } from "recharts";
-import { WeeklyStudentWrapModal } from "@/components/expenses/weekly-student-wrap-modal";
 import type { Expense } from "@/lib/types";
 
 const CATEGORIES = ["Food", "Transport", "Study", "Entertainment", "Other"];
@@ -125,10 +124,7 @@ export default function ExpensesPage() {
           <p className="text-muted-foreground">Log daily expenses and view category spending breakdowns.</p>
         </div>
 
-        <div className="flex items-center gap-2">
-          <WeeklyStudentWrapModal expenses={safeExpenses} />
-
-          <Dialog open={isAdding} onOpenChange={setIsAdding}>
+        <Dialog open={isAdding} onOpenChange={setIsAdding}>
             <DialogTrigger asChild>
               <Button>
                 <Plus className="w-4 h-4 mr-2" /> Custom Expense
@@ -210,7 +206,6 @@ export default function ExpensesPage() {
               </DialogFooter>
             </DialogContent>
           </Dialog>
-        </div>
       </div>
 
       {/* Rapid-Entry Preset Chips */}

@@ -8,7 +8,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { useLuminaStore } from "@/hooks/use-lumina-store";
 import { SourceCitation } from "@/components/ai/SourceCitation";
-import { AIRecommendation } from "@/components/ai/AIRecommendation";
+import { ContextAlert } from "@/components/ai/ContextAlert";
 import { StudyPlan } from "@/components/ai/StudyPlan";
 import { useSearchParams } from "next/navigation";
 import { toast } from "sonner";
@@ -160,7 +160,7 @@ function AIChatContent() {
       </div>
 
       <div className="shrink-0">
-        <AIRecommendation recommendation={latestRecommendation} />
+        <ContextAlert notice={latestRecommendation} />
       </div>
 
       {/* Suggested Prompts */}
