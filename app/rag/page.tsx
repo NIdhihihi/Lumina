@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useRef, Suspense } from "react";
+import { useState, useEffect, useRef, useCallback, Suspense } from "react";
 import { Send, User, Bot, Loader2, Notebook, ShieldCheck, ArrowDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -44,6 +44,12 @@ function AIChatContent() {
   const messagesContainerRef = useRef<HTMLDivElement>(null);
   const initialPromptSent = useRef(false);
   const userScrolledUp = useRef(false);
+  const inputRef = useRef("");
+  const isLoadingRef = useRef(false);
+
+  useEffect(() => {
+    inputRef.current = input;
+  }, [input]);
 
   useEffect(() => {
     fetchChatHistory();
@@ -68,10 +74,11 @@ function AIChatContent() {
     setShowScrollBottom(!isNearBottom);
   };
 
-  const handleSend = async (value?: string) => {
-    const prompt = (value ?? input).trim();
-    if (!prompt || isLoading) return;
+  const handleSend = useCallback(async (value?: string) => {
+    const prompt = (value ?? inputRef.current).trim();
+    if (!prompt || isLoadingRef.current) return;
 
+    isLoadingRef.current = true;
     setInput("");
     setIsLoading(true);
     userScrolledUp.current = false;
@@ -104,9 +111,10 @@ function AIChatContent() {
       const message = error instanceof Error ? error.message : "Failed to reach AI assistant";
       toast.error(message);
     } finally {
+      isLoadingRef.current = false;
       setIsLoading(false);
     }
-  };
+  }, [fetchChatHistory]);
 
   useEffect(() => {
     const promptParam = searchParams.get("prompt");
@@ -116,7 +124,7 @@ function AIChatContent() {
         void handleSend(promptParam);
       });
     }
-  }, [searchParams]);
+  }, [searchParams, handleSend]);
 
   // Only scroll down automatically if the user is already near the bottom
   useEffect(() => {

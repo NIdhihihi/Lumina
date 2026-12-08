@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { MessageSquare, Cpu, Code2, Users, RefreshCw } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
@@ -14,6 +14,24 @@ import { toast } from "sonner";
 export type BoardSaveResult =
   | { ok: true; version: number; appliedToBoard: boolean }
   | { ok: false; conflict?: boolean; latestVersion?: number };
+
+function mergeSortedMessages(
+  existing: ChatMessage[],
+  incoming: ChatMessage[]
+): ChatMessage[] {
+  const byId = new Map<string, ChatMessage>();
+  for (const m of existing) {
+    if (m && typeof m.id === "string") byId.set(m.id, m);
+  }
+  for (const m of incoming) {
+    if (m && typeof m.id === "string") byId.set(m.id, m);
+  }
+  return Array.from(byId.values()).sort((a, b) => {
+    const ta = Date.parse(a.timestamp || "") || 0;
+    const tb = Date.parse(b.timestamp || "") || 0;
+    return ta - tb;
+  });
+}
 
 export default function DiscussionHubPage() {
   const { profile } = useLuminaStore();
@@ -55,28 +73,10 @@ export default function DiscussionHubPage() {
     >
   >({});
 
-  const mergeSortedMessages = (
-    existing: ChatMessage[],
-    incoming: ChatMessage[]
-  ): ChatMessage[] => {
-    const byId = new Map<string, ChatMessage>();
-    for (const m of existing) {
-      if (m && typeof m.id === "string") byId.set(m.id, m);
-    }
-    for (const m of incoming) {
-      if (m && typeof m.id === "string") byId.set(m.id, m);
-    }
-    return Array.from(byId.values()).sort((a, b) => {
-      const ta = Date.parse(a.timestamp || "") || 0;
-      const tb = Date.parse(b.timestamp || "") || 0;
-      return ta - tb;
-    });
-  };
-
   const appendUniqueMessage = (prev: ChatMessage[], incoming: ChatMessage): ChatMessage[] =>
     prev.some((m) => m.id === incoming.id) ? prev : mergeSortedMessages(prev, [incoming]);
 
-  const applySnapshot = (data: {
+  const applySnapshot = useCallback((data: {
     messages?: ChatMessage[];
     whiteboardElements?: GateNode[];
     pinnedSnippet?: PasteboardSnippet | null;
@@ -105,10 +105,10 @@ export default function DiscussionHubPage() {
       setPasteboardVersion(incomingPb);
       setPinnedSnippet(data.pinnedSnippet || null);
     }
-  };
+  }, []);
 
   // Fetch collaboration state from shared JSON API
-  const loadCollaborationState = async () => {
+  const loadCollaborationState = useCallback(async () => {
     const requestId = ++loadRequestIdRef.current;
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), 10000);
@@ -138,13 +138,13 @@ export default function DiscussionHubPage() {
         setIsLoading(false);
       }
     }
-  };
+  }, [applySnapshot]);
 
   useEffect(() => {
     queueMicrotask(() => {
       void loadCollaborationState();
     });
-  }, []);
+  }, [loadCollaborationState]);
 
   const handleSendMessage = async (content: string, senderName: string, avatar: string) => {
     const payload = {

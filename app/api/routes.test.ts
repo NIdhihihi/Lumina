@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { NextRequest } from "next/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { POST as resetPost } from "@/app/api/reset/route";
 import { POST as moodlePost } from "@/app/api/sync/moodle/route";
@@ -8,7 +9,15 @@ import { GET as chatGet, POST as chatPost } from "@/app/api/ai/chat/route";
 import { GET as collabGet, POST as collabPost } from "@/app/api/collaboration/route";
 import { GET as expensesGet, POST as expensesPost } from "@/app/api/expenses/route";
 import { POST as examsPost } from "@/app/api/exams/route";
-import { POST as gmailSyncPost } from "@/app/api/sync/gmail-calendar/route";
+import { GET as attendanceGet, POST as attendancePost, PUT as attendancePut, DELETE as attendanceDelete } from "@/app/api/attendance/route";
+import { POST as notesPost, DELETE as notesDelete } from "@/app/api/notes/route";
+import { GET as tasksGet, POST as tasksPost } from "@/app/api/tasks/route";
+import { GET as gmailSyncGet, POST as gmailSyncPost } from "@/app/api/sync/gmail-calendar/route";
+import { POST as loginPost } from "@/app/api/auth/login/route";
+import { POST as logoutPost } from "@/app/api/auth/logout/route";
+import { GET as sessionGet } from "@/app/api/auth/session/route";
+import { GET as healthGet } from "@/app/api/health/route";
+import { proxy } from "@/proxy";
 import { resetRateLimitStoreForTests } from "@/lib/security/api-auth";
 import { readJSON, writeJSON } from "@/server/db";
 
@@ -23,6 +32,7 @@ beforeEach(() => {
   vi.stubEnv("LUMINA_ADMIN_SECRET", "");
   vi.stubEnv("LUMINA_API_SECRET", "");
   vi.stubEnv("LUMINA_BASIC_AUTH", "");
+  vi.stubEnv("LUMINA_SESSION_SECRET", "");
   resetRateLimitStoreForTests();
 });
 
@@ -447,5 +457,235 @@ describe("Audit Security & Reliability Hardening", () => {
     const summaryData = (await summaryRes.json()) as { intent: string; response: string };
     expect(summaryData.intent).toBe("general");
     expect(summaryData.response).toContain("Workspace Summary");
+  });
+});
+
+describe("Session Auth, Login, Health, and Proxy Redirects", () => {
+  it("exposes unauthenticated /api/health and handles production session cookie login/logout/scope checks", async () => {
+    vi.stubEnv("NODE_ENV", "production");
+
+    const healthRes = await healthGet();
+    expect(healthRes.status).toBe(200);
+    expect(((await healthRes.json()) as { status: string }).status).toBe("ok");
+
+    const unconfiguredLogin = await loginPost(
+      new Request("http://localhost/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-real-ip": "198.51.100.10" },
+        body: JSON.stringify({ secret: "anything" }),
+      })
+    );
+    expect(unconfiguredLogin.status).toBe(503);
+
+    vi.stubEnv("LUMINA_API_SECRET", "workspace-secret-123");
+    vi.stubEnv("LUMINA_ADMIN_SECRET", "admin-secret-456");
+
+    const badLogin = await loginPost(
+      new Request("http://localhost/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-real-ip": "198.51.100.11" },
+        body: JSON.stringify({ secret: "wrong-secret" }),
+      })
+    );
+    expect(badLogin.status).toBe(401);
+
+    const wsLogin = await loginPost(
+      new Request("http://localhost/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-real-ip": "198.51.100.12" },
+        body: JSON.stringify({ secret: "workspace-secret-123" }),
+      })
+    );
+    expect(wsLogin.status).toBe(200);
+    const setCookie = wsLogin.headers.get("set-cookie") || "";
+    const wsCookie = setCookie.split(";")[0];
+    expect(wsCookie).toMatch(/^lumina_session=/);
+    expect(setCookie.toLowerCase()).toContain("httponly");
+
+    const sessionRes = await sessionGet(
+      new Request("http://localhost/api/auth/session", {
+        headers: { cookie: wsCookie },
+      })
+    );
+    expect((await sessionRes.json()) as { authenticated: boolean; scope: string }).toMatchObject({
+      authenticated: true,
+      scope: "workspace",
+    });
+
+    // Workspace cookie unlocks workspace APIs in production, but cannot call admin-only /api/reset
+    expect(
+      (await expensesGet(new Request("http://localhost/api/expenses", { headers: { cookie: wsCookie } }))).status
+    ).toBe(200);
+    expect(
+      (
+        await resetPost(
+          new Request("http://localhost/api/reset", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", cookie: wsCookie },
+            body: JSON.stringify({ target: "tasks", confirm: "RESET_LUMINA_DATA" }),
+          })
+        )
+      ).status
+    ).toBe(401);
+
+    // Admin login unlocks reset as well
+    const adminLogin = await loginPost(
+      new Request("http://localhost/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-real-ip": "198.51.100.13" },
+        body: JSON.stringify({ secret: "admin-secret-456" }),
+      })
+    );
+    const adminCookie = (adminLogin.headers.get("set-cookie") || "").split(";")[0];
+    expect(
+      (
+        await resetPost(
+          new Request("http://localhost/api/reset", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", cookie: adminCookie },
+            body: JSON.stringify({ target: "tasks", confirm: "RESET_LUMINA_DATA" }),
+          })
+        )
+      ).status
+    ).toBe(200);
+
+    // Next.js 16 proxy redirects unauthenticated browser pages to /login?next=... and allows signed sessions
+    const unauthPage = proxy(new NextRequest("http://localhost/tasks?view=board"));
+    expect(unauthPage.status).toBe(307);
+    expect(unauthPage.headers.get("location")).toBe("http://localhost/login?next=%2Ftasks%3Fview%3Dboard");
+
+    const authPage = proxy(
+      new NextRequest("http://localhost/tasks", {
+        headers: { cookie: wsCookie },
+      })
+    );
+    expect(authPage.status).toBe(200);
+
+    const logoutRes = await logoutPost(
+      new Request("http://localhost/api/auth/logout", { method: "POST" })
+    );
+    expect(logoutRes.status).toBe(200);
+    expect(logoutRes.headers.get("set-cookie")).toContain("Max-Age=0");
+  });
+});
+
+describe("Shared Collection Locks & Sync Merge Integrity", () => {
+  it("preserves all parallel writes across collection routes and supports PUT/DELETE + vector cleanup", async () => {
+    // 5 concurrent POST requests to /api/tasks must all persist under withFileLock
+    const concurrentTasks = await Promise.all(
+      [1, 2, 3, 4, 5].map((i) =>
+        tasksPost(
+          new Request("http://localhost/api/tasks", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ title: `Parallel Task ${i}` }),
+          })
+        )
+      )
+    );
+    for (const res of concurrentTasks) {
+      expect(res.status).toBe(200);
+    }
+    const storedTasks = (await (await tasksGet(new Request("http://localhost/api/tasks"))).json()) as Array<{
+      title: string;
+    }>;
+    expect(storedTasks).toHaveLength(5);
+
+    // Full attendance POST -> PUT -> DELETE lifecycle + missing ?id= rejection
+    const createSub = await attendancePost(
+      new Request("http://localhost/api/attendance", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: "Compilers" }),
+      })
+    );
+    expect(createSub.status).toBe(200);
+    const createdSub = (await createSub.json()) as { id: string; attended: number; total: number };
+
+    const updateSub = await attendancePut(
+      new Request("http://localhost/api/attendance", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...createdSub, name: "Compilers", attended: 3, total: 4 }),
+      })
+    );
+    expect(updateSub.status).toBe(200);
+
+    const listedSubs = (await (
+      await attendanceGet(new Request("http://localhost/api/attendance"))
+    ).json()) as Array<{ id: string; attended: number }>;
+    expect(listedSubs.find((s) => s.id === createdSub.id)?.attended).toBe(3);
+
+    expect((await attendanceDelete(new Request("http://localhost/api/attendance", { method: "DELETE" }))).status).toBe(400);
+    expect(
+      (
+        await attendanceDelete(
+          new Request(`http://localhost/api/attendance?id=${encodeURIComponent(createdSub.id)}`, { method: "DELETE" })
+        )
+      ).status
+    ).toBe(200);
+
+    // Note creation indexes vector chunks and deletion removes them cleanly
+    const noteRes = await notesPost(
+      new Request("http://localhost/api/notes", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ title: "Lock Test Note", content: "Boolean algebra and Karnaugh maps" }),
+      })
+    );
+    expect(noteRes.status).toBe(200);
+    const noteData = (await noteRes.json()) as { id: string };
+    expect(readJSON<Array<{ metadata: { noteId: string } }>>("vectors.json", []).some((v) => v.metadata.noteId === noteData.id)).toBe(true);
+
+    const delNote = await notesDelete(
+      new Request(`http://localhost/api/notes?id=${encodeURIComponent(noteData.id)}`, { method: "DELETE" })
+    );
+    expect(delNote.status).toBe(200);
+    expect(readJSON<Array<{ metadata: { noteId: string } }>>("vectors.json", []).some((v) => v.metadata.noteId === noteData.id)).toBe(false);
+  });
+
+  it("preserves Moodle deadlines when Gmail/Calendar rescan runs", async () => {
+    const moodleIcs = [
+      "BEGIN:VCALENDAR",
+      "VERSION:2.0",
+      "BEGIN:VEVENT",
+      "UID:cs301-hw1@moodle",
+      "SUMMARY:[CS301] Homework 1",
+      "DTSTART:20261220T100000Z",
+      "END:VEVENT",
+      "END:VCALENDAR",
+    ].join("\r\n");
+
+    const moodleRes = await moodlePost(
+      new Request("http://localhost/api/sync/moodle", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "sync_moodle_text", icalText: moodleIcs }),
+      })
+    );
+    expect(moodleRes.status).toBe(200);
+
+    const emailRes = await gmailSyncPost(
+      new Request("http://localhost/api/sync/gmail-calendar", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          newEmail: {
+            source: "gmail",
+            subject: "CS401 quiz deadline tomorrow",
+            snippet: "Please submit before tomorrow evening.",
+          },
+        }),
+      })
+    );
+    expect(emailRes.status).toBe(200);
+
+    const synced = (await (
+      await gmailSyncGet(new Request("http://localhost/api/sync/gmail-calendar"))
+    ).json()) as {
+      scannedDeadlines: Array<{ emailId: string; extractedTitle: string }>;
+    };
+    expect(synced.scannedDeadlines.some((d) => d.emailId === "cs301-hw1@moodle")).toBe(true);
+    expect(synced.scannedDeadlines.some((d) => d.extractedTitle.includes("CS401"))).toBe(true);
   });
 });

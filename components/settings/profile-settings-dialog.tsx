@@ -165,11 +165,11 @@ export function ProfileSettingsDialog({ open, onOpenChange }: ProfileSettingsDia
           <div className="pt-3 border-t space-y-2">
             <div className="flex items-center justify-between">
               <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-                Reset Demo Data (Fresh Slate)
+                Reset Workspace Data
               </span>
             </div>
             <p className="text-[11px] text-muted-foreground">
-              Clear mock tasks, demo expenses, or sample notes so you can use Lumina with your real college curriculum.
+              Clear stored expenses, tasks, notes, or all workspace records to start with a clean slate.
             </p>
             <div className="flex flex-wrap gap-1.5 pt-1">
               <Button
@@ -194,11 +194,11 @@ export function ProfileSettingsDialog({ open, onOpenChange }: ProfileSettingsDia
                 variant="outline"
                 size="sm"
                 className="text-xs h-7 text-destructive border-destructive/30 hover:bg-destructive/10"
-                onClick={() => handleClearData("all", "All Demo Data")}
+                onClick={() => handleClearData("all", "Workspace Data")}
                 disabled={isResetting}
               >
                 <Trash2 className="w-3 h-3 mr-1" />
-                Reset All to Fresh Slate
+                Reset All
               </Button>
             </div>
           </div>

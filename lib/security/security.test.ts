@@ -7,6 +7,7 @@ import {
   getClientIp,
   resetRateLimitStoreForTests,
 } from "./api-auth";
+import { createSessionToken, verifySessionToken } from "./session";
 
 describe("P0 SSRF URL & IP Guard", () => {
   it("blocks private, loopback, metadata, IPv4-mapped, and embedded IPv6 addresses", () => {
@@ -168,5 +169,23 @@ describe("P0 Auth & Rate Limiting", () => {
     expect(checkChatAuth(new Request("http://localhost/api/ai/chat", { method: "POST" })).ok).toBe(false);
     vi.stubEnv("NODE_ENV", "development");
     expect(checkChatAuth(new Request("http://localhost/api/ai/chat", { method: "POST" })).ok).toBe(true);
+  });
+
+  it("creates and verifies HMAC-signed session tokens with strict scope and expiry checks", () => {
+    vi.stubEnv("LUMINA_API_SECRET", "workspace-pass");
+    vi.stubEnv("LUMINA_ADMIN_SECRET", "admin-pass");
+    vi.stubEnv("LUMINA_SESSION_SECRET", "dedicated-hmac-key");
+
+    const nowMs = 1_700_000_000_000;
+    const wsToken = createSessionToken("workspace", 300, nowMs);
+    expect(wsToken).toBeTruthy();
+
+    expect(verifySessionToken(wsToken, "workspace", nowMs + 1000)?.scope).toBe("workspace");
+    expect(verifySessionToken(wsToken, "admin", nowMs + 1000)).toBeNull();
+    expect(verifySessionToken(wsToken, "workspace", nowMs + 301_000)).toBeNull();
+    expect(verifySessionToken(`${wsToken}tamper`, "workspace", nowMs + 1000)).toBeNull();
+
+    const adminToken = createSessionToken("admin", 300, nowMs);
+    expect(verifySessionToken(adminToken, "admin", nowMs + 1000)?.scope).toBe("admin");
   });
 });

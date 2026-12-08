@@ -1,23 +1,25 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { 
-  LayoutDashboard, 
-  BrainCircuit, 
-  NotebookPen, 
-  UserCheck, 
-  Wallet, 
-  Timer, 
-  Calendar, 
+import { usePathname, useRouter } from "next/navigation";
+import {
+  LayoutDashboard,
+  BrainCircuit,
+  NotebookPen,
+  UserCheck,
+  Wallet,
+  Timer,
+  Calendar,
   CheckSquare,
   MessageSquare,
-  Settings
+  Settings,
+  LogOut,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useLuminaStore } from "@/hooks/use-lumina-store";
 import { ProfileSettingsDialog } from "@/components/settings/profile-settings-dialog";
+import { Button } from "@/components/ui/button";
 
 const items = [
   { icon: LayoutDashboard, label: "Dashboard", href: "/" },
@@ -33,8 +35,35 @@ const items = [
 
 export function Sidebar() {
   const pathname = usePathname();
+  const router = useRouter();
   const { profile } = useLuminaStore();
   const [showProfileDialog, setShowProfileDialog] = useState(false);
+  const [canSignOut, setCanSignOut] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/auth/session")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { authRequired?: boolean; authenticated?: boolean } | null) => {
+        if (!cancelled && data?.authRequired && data?.authenticated) {
+          setCanSignOut(true);
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const handleSignOut = async () => {
+    try {
+      await fetch("/api/auth/logout", { method: "POST" });
+      router.push("/login");
+      router.refresh();
+    } catch {
+      // ignore transient network errors
+    }
+  };
 
   return (
     <div className="w-64 bg-card border-r flex flex-col h-full">
@@ -62,11 +91,11 @@ export function Sidebar() {
       </nav>
 
       {/* Footer: Profile Settings */}
-      <div className="p-4 border-t shrink-0">
+      <div className="p-4 border-t shrink-0 flex items-center gap-1.5">
         <button
           type="button"
           onClick={() => setShowProfileDialog(true)}
-          className="w-full flex items-center gap-2.5 p-2 rounded-lg bg-accent/30 hover:bg-accent/60 transition-colors text-left"
+          className="flex-1 min-w-0 flex items-center gap-2.5 p-2 rounded-lg bg-accent/30 hover:bg-accent/60 transition-colors text-left"
           title="Open Profile Settings"
         >
           <div className="w-7 h-7 rounded-full bg-primary/15 text-primary flex items-center justify-center text-xs font-bold shrink-0">
@@ -78,6 +107,19 @@ export function Sidebar() {
           </div>
           <Settings className="w-4 h-4 text-muted-foreground shrink-0" />
         </button>
+
+        {canSignOut && (
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-9 w-9 shrink-0 text-muted-foreground hover:text-foreground"
+            onClick={handleSignOut}
+            title="Sign out"
+            aria-label="Sign out"
+          >
+            <LogOut className="w-4 h-4" />
+          </Button>
+        )}
       </div>
 
       <ProfileSettingsDialog open={showProfileDialog} onOpenChange={setShowProfileDialog} />

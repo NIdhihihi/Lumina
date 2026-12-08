@@ -5,7 +5,8 @@ import { Plus, Search, Trash2, BrainCircuit, ShieldCheck, FileText, BookOpen, Re
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from "@/components/ui/dialog";
+import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { TextbookUploadDialog } from "@/components/notes/textbook-upload-dialog";
@@ -124,19 +125,26 @@ export default function NotesPage() {
             <DialogContent>
               <DialogHeader>
                 <DialogTitle>Add Study Note</DialogTitle>
+                <DialogDescription className="text-xs">
+                  Save a local note and index it for retrieval in AI Study Copilot.
+                </DialogDescription>
               </DialogHeader>
               <div className="space-y-4 py-4">
                 <div className="space-y-2">
-                  <label className="text-sm font-medium">Title</label>
+                  <Label htmlFor="note-title" className="text-sm font-medium">Title</Label>
                   <Input
+                    id="note-title"
+                    name="noteTitle"
                     placeholder="Subject or Topic"
                     value={newNote.title}
                     onChange={(e) => setNewNote({ ...newNote, title: e.target.value })}
                   />
                 </div>
                 <div className="space-y-2">
-                  <label className="text-sm font-medium">Content</label>
+                  <Label htmlFor="note-content" className="text-sm font-medium">Content</Label>
                   <Textarea
+                    id="note-content"
+                    name="noteContent"
                     placeholder="Enter formulas, lecture summaries, or textbook highlights..."
                     className="min-h-[180px]"
                     value={newNote.content}

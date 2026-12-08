@@ -1,0 +1,19 @@
+services:
+  lumina:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "3000:3000"
+    env_file:
+      - path: .env.local
+        required: false
+    environment:
+      NODE_ENV: production
+      LUMINA_DATA_DIR: /app/data
+    volumes:
+      - lumina_data:/app/data
+    restart: unless-stopped
+
+volumes:
+  lumina_data:

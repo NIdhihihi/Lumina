@@ -5,7 +5,8 @@ import { Plus, Check, X, Trash2, AlertTriangle, Smile } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from "@/components/ui/dialog";
+import { Label } from "@/components/ui/label";
 import { Progress } from "@/components/ui/progress";
 import { useLuminaStore } from "@/hooks/use-lumina-store";
 import { classesCanMiss, currentAttendancePercent } from "@/lib/ai/tools/attendance";
@@ -102,10 +103,18 @@ export default function AttendancePage() {
             <DialogContent>
               <DialogHeader>
                 <DialogTitle>Add Subject</DialogTitle>
+                <DialogDescription className="text-xs">
+                  Add a course to track attendance and safe bunks.
+                </DialogDescription>
               </DialogHeader>
-              <div className="py-4">
-                <Input 
-                  placeholder="Subject Name" 
+              <div className="space-y-1.5 py-2">
+                <Label htmlFor="subject-name" className="text-xs font-medium">
+                  Subject Name
+                </Label>
+                <Input
+                  id="subject-name"
+                  name="subjectName"
+                  placeholder="e.g. Theory of Computation"
                   value={newSubject}
                   onChange={e => setNewSubject(e.target.value)}
                 />

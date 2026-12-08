@@ -3,7 +3,7 @@
 import { useState, useMemo } from "react";
 import { Upload, FileText, Image as ImageIcon, Loader2, Check, Trash2, Plus, AlertCircle, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Progress } from "@/components/ui/progress";
@@ -247,7 +247,10 @@ export function TimetableUploadDialog({ existingSubjects, onImportComplete }: Ti
       </DialogTrigger>
       <DialogContent className="max-w-2xl max-h-[85vh] flex flex-col">
         <DialogHeader>
-          <DialogTitle>AI Timetable Parser (On-Device OCR)</DialogTitle>
+          <DialogTitle>Timetable Parser (On-Device OCR)</DialogTitle>
+          <DialogDescription className="text-xs">
+            Extract weekly class slots from an image or PDF schedule locally in your browser.
+          </DialogDescription>
         </DialogHeader>
 
         <div className="space-y-4 py-2 overflow-y-auto flex-1 pr-1">
@@ -261,6 +264,9 @@ export function TimetableUploadDialog({ existingSubjects, onImportComplete }: Ti
               <p className="text-xs text-muted-foreground">Lumina runs on-device OCR without sending your files anywhere</p>
             </div>
             <input
+              id="timetable-file"
+              name="timetableFile"
+              aria-label="Upload timetable image or PDF"
               type="file"
               accept="image/*,application/pdf"
               onChange={handleFileChange}

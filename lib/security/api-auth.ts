@@ -1,5 +1,14 @@
-import crypto from "node:crypto";
 import { NextResponse } from "next/server";
+import {
+  isDeployedEnv,
+  parseCookieHeader,
+  SESSION_COOKIE_NAME,
+  timingSafeEqualStr,
+  verifySessionToken,
+  type SessionScope,
+} from "@/lib/security/session";
+
+export { timingSafeEqualStr };
 
 export interface AuthCheckResult {
   ok: boolean;
@@ -19,15 +28,6 @@ const SWEEP_INTERVAL_MS = 60_000;
 let lastSweepAt = 0;
 let earliestExpiry = Infinity;
 
-/**
- * Constant-time string comparison via SHA-256 digests to avoid length leaks.
- */
-export function timingSafeEqualStr(a: string, b: string): boolean {
-  const hashA = crypto.createHash("sha256").update(a).digest();
-  const hashB = crypto.createHash("sha256").update(b).digest();
-  return crypto.timingSafeEqual(hashA, hashB);
-}
-
 function checkBearerOrHeaderSecret(request: Request, expectedSecret: string): boolean {
   const headerSecret = request.headers.get("x-lumina-secret")?.trim() || "";
   if (headerSecret && timingSafeEqualStr(headerSecret, expectedSecret)) {
@@ -45,7 +45,7 @@ function checkBearerOrHeaderSecret(request: Request, expectedSecret: string): bo
   return false;
 }
 
-function checkBasicAuthHeader(request: Request, expectedCredentials: string): boolean {
+export function checkBasicAuthHeader(request: Request, expectedCredentials: string): boolean {
   const authHeader = request.headers.get("authorization") || "";
   if (!authHeader.toLowerCase().startsWith("basic ")) {
     return false;
@@ -58,12 +58,18 @@ function checkBasicAuthHeader(request: Request, expectedCredentials: string): bo
   return timingSafeEqualStr(decoded, expectedCredentials);
 }
 
+function checkSessionCookie(request: Request, requiredScope: SessionScope): boolean {
+  const rawCookie = parseCookieHeader(request.headers.get("cookie"), SESSION_COOKIE_NAME);
+  return Boolean(verifySessionToken(rawCookie, requiredScope));
+}
+
 function verifySecretOrBasicAuth(
   request: Request,
   secretEnvValue: string | undefined,
   basicEnvValue: string | undefined,
   missingMessage: string,
-  requireConfiguredCredentials: boolean
+  requireConfiguredCredentials: boolean,
+  requiredScope: SessionScope
 ): AuthCheckResult {
   const secret = secretEnvValue?.trim() || "";
   const basic = basicEnvValue?.trim() || "";
@@ -73,6 +79,10 @@ function verifySecretOrBasicAuth(
   }
 
   if (basic && checkBasicAuthHeader(request, basic)) {
+    return { ok: true };
+  }
+
+  if ((secret || basic) && checkSessionCookie(request, requiredScope)) {
     return { ok: true };
   }
 
@@ -110,13 +120,14 @@ export function checkResetAuth(request: Request): AuthCheckResult {
     process.env.LUMINA_ADMIN_SECRET,
     process.env.LUMINA_BASIC_AUTH,
     "Reset endpoint requires LUMINA_ADMIN_SECRET or LUMINA_BASIC_AUTH outside development.",
-    process.env.NODE_ENV !== "development"
+    process.env.NODE_ENV !== "development",
+    "admin"
   );
 }
 
 export function checkChatAuth(request: Request): AuthCheckResult {
   const env: string | undefined = process.env.NODE_ENV;
-  const requireInDeployedEnv = env === "production" || env === "staging";
+  const requireInDeployedEnv = isDeployedEnv();
   const hasPaidOrExternalAi = Boolean(
     process.env.AI_API_KEY?.trim() ||
       process.env.EMBEDDING_API_KEY?.trim() ||
@@ -127,19 +138,19 @@ export function checkChatAuth(request: Request): AuthCheckResult {
     process.env.LUMINA_API_SECRET?.trim() || process.env.LUMINA_ADMIN_SECRET,
     process.env.LUMINA_BASIC_AUTH,
     "Chat endpoint requires LUMINA_API_SECRET or LUMINA_BASIC_AUTH in production/staging or outside development when an AI/embedding provider is configured.",
-    requireInDeployedEnv || (hasPaidOrExternalAi && env !== "development")
+    requireInDeployedEnv || (hasPaidOrExternalAi && env !== "development"),
+    "workspace"
   );
 }
 
 export function checkWorkspaceAuth(request: Request): AuthCheckResult {
-  const env: string | undefined = process.env.NODE_ENV;
-  const requireInDeployedEnv = env === "production" || env === "staging";
   return verifySecretOrBasicAuth(
     request,
     process.env.LUMINA_API_SECRET?.trim() || process.env.LUMINA_ADMIN_SECRET,
     process.env.LUMINA_BASIC_AUTH,
     "Workspace API requires LUMINA_API_SECRET or LUMINA_BASIC_AUTH in production/staging.",
-    requireInDeployedEnv
+    isDeployedEnv(),
+    "workspace"
   );
 }
 

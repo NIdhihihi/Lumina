@@ -13,7 +13,8 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from "@/components/ui/dialog";
+import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useLuminaStore } from "@/hooks/use-lumina-store";
 import { toast } from "sonner";
@@ -136,12 +137,17 @@ export default function ExpensesPage() {
             <DialogContent>
               <DialogHeader>
                 <DialogTitle>Add Expense</DialogTitle>
+                <DialogDescription className="text-xs">
+                  Record a new expense with category and spending type.
+                </DialogDescription>
               </DialogHeader>
               <div className="space-y-4 py-4 text-xs">
                 <div className="space-y-1.5">
-                  <label className="font-semibold">Title</label>
-                  <Input 
-                    placeholder="e.g. Canteen Lunch" 
+                  <Label htmlFor="exp-title" className="font-semibold text-xs">Title</Label>
+                  <Input
+                    id="exp-title"
+                    name="expenseTitle"
+                    placeholder="e.g. Canteen Lunch"
                     value={newExpense.title}
                     onChange={(e) => setNewExpense({ ...newExpense, title: e.target.value })}
                     className="h-8 text-xs"
@@ -149,22 +155,24 @@ export default function ExpensesPage() {
                 </div>
                 <div className="grid grid-cols-2 gap-4">
                   <div className="space-y-1.5">
-                    <label className="font-semibold">Amount (₹)</label>
-                    <Input 
-                      type="number" 
-                      placeholder="0.00" 
+                    <Label htmlFor="exp-amount" className="font-semibold text-xs">Amount (₹)</Label>
+                    <Input
+                      id="exp-amount"
+                      name="expenseAmount"
+                      type="number"
+                      placeholder="0.00"
                       value={newExpense.amount}
                       onChange={(e) => setNewExpense({ ...newExpense, amount: e.target.value })}
                       className="h-8 text-xs"
                     />
                   </div>
                   <div className="space-y-1.5">
-                    <label className="font-semibold">Category</label>
-                    <Select 
-                      value={newExpense.category} 
+                    <span className="font-semibold block">Category</span>
+                    <Select
+                      value={newExpense.category}
                       onValueChange={(v) => setNewExpense({ ...newExpense, category: v })}
                     >
-                      <SelectTrigger className="h-8 text-xs">
+                      <SelectTrigger aria-label="Expense category" className="h-8 text-xs">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>

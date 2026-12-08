@@ -2,6 +2,7 @@ import path from 'path'
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  ...(process.env.NEXT_OUTPUT_STANDALONE === "true" ? { output: "standalone" } : {}),
   turbopack: {
     root: path.resolve('.'),
   },

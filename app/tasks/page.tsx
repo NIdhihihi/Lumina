@@ -13,7 +13,8 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from "@/components/ui/dialog";
+import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
@@ -213,11 +214,16 @@ export default function TasksPage() {
           <DialogContent className="max-w-md">
             <DialogHeader>
               <DialogTitle>Create Task</DialogTitle>
+              <DialogDescription className="text-xs">
+                Add a coursework or lab task to your Kanban board.
+              </DialogDescription>
             </DialogHeader>
             <div className="space-y-4 py-2 text-xs">
               <div className="space-y-1.5">
-                <label className="font-semibold">Task Title</label>
+                <Label htmlFor="task-title" className="font-semibold text-xs">Task Title</Label>
                 <Input
+                  id="task-title"
+                  name="taskTitle"
                   placeholder="e.g. Synthesize 4-Bit ALU in Verilog"
                   value={newTask.title}
                   onChange={(e) => setNewTask({ ...newTask, title: e.target.value })}
@@ -226,8 +232,10 @@ export default function TasksPage() {
               </div>
 
               <div className="space-y-1.5">
-                <label className="font-semibold">Description</label>
+                <Label htmlFor="task-desc" className="font-semibold text-xs">Description</Label>
                 <Input
+                  id="task-desc"
+                  name="taskDescription"
                   placeholder="Details, circuit components, or report sections"
                   value={newTask.description}
                   onChange={(e) => setNewTask({ ...newTask, description: e.target.value })}
@@ -237,31 +245,31 @@ export default function TasksPage() {
 
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1.5">
-                  <label className="font-semibold">Category / Column</label>
+                  <span className="font-semibold block">Category / Column</span>
                   <Select
                     value={newTask.status}
                     onValueChange={(val) =>
                       setNewTask({ ...newTask, status: val as "want_to_do" | "doing" | "done" })
                     }
                   >
-                    <SelectTrigger className="h-8 text-xs">
+                    <SelectTrigger aria-label="Task column" className="h-8 text-xs">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="want_to_do">What I Want to Do</SelectItem>
-                      <SelectItem value="doing">What I am Doing</SelectItem>
+                      <SelectItem value="want_to_do">To Do</SelectItem>
+                      <SelectItem value="doing">In Progress</SelectItem>
                       <SelectItem value="done">Completed</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="font-semibold">Priority</label>
+                  <span className="font-semibold block">Priority</span>
                   <Select
                     value={newTask.priority}
                     onValueChange={(val) => setNewTask({ ...newTask, priority: val as Task["priority"] })}
                   >
-                    <SelectTrigger className="h-8 text-xs">
+                    <SelectTrigger aria-label="Task priority" className="h-8 text-xs">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -275,8 +283,10 @@ export default function TasksPage() {
 
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1.5">
-                  <label className="font-semibold">Project Name</label>
+                  <Label htmlFor="task-project" className="font-semibold text-xs">Project Name</Label>
                   <Input
+                    id="task-project"
+                    name="taskProject"
                     placeholder="e.g. Digital Systems Lab"
                     value={newTask.projectName}
                     onChange={(e) => setNewTask({ ...newTask, projectName: e.target.value })}
@@ -285,8 +295,10 @@ export default function TasksPage() {
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="font-semibold">Project Phase</label>
+                  <Label htmlFor="task-phase" className="font-semibold text-xs">Project Phase</Label>
                   <Input
+                    id="task-phase"
+                    name="taskPhase"
                     placeholder="e.g. Phase 2: Logic Synthesis"
                     value={newTask.phase}
                     onChange={(e) => setNewTask({ ...newTask, phase: e.target.value })}
@@ -297,12 +309,12 @@ export default function TasksPage() {
 
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1.5">
-                  <label className="font-semibold">Assignee</label>
+                  <span className="font-semibold block">Assignee</span>
                   <Select
                     value={newTask.assigneeName}
                     onValueChange={(val) => setNewTask({ ...newTask, assigneeName: val })}
                   >
-                    <SelectTrigger className="h-8 text-xs">
+                    <SelectTrigger aria-label="Task assignee" className="h-8 text-xs">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -316,8 +328,10 @@ export default function TasksPage() {
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="font-semibold">Due Date</label>
+                  <Label htmlFor="task-due" className="font-semibold text-xs">Due Date</Label>
                   <Input
+                    id="task-due"
+                    name="taskDueDate"
                     type="date"
                     value={newTask.dueDate}
                     onChange={(e) => setNewTask({ ...newTask, dueDate: e.target.value })}
