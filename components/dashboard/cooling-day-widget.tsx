@@ -13,7 +13,7 @@ export function CoolingDayWidget() {
   const [stressStatus, setStressStatus] = useState<"relax" | "moderate" | "collision">("relax");
 
   useEffect(() => {
-    fetch("/api/sync/gmail-calendar")
+    fetch("/api/sync/deadlines")
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (data?.stressSummary?.todayStress?.status) {

@@ -6,13 +6,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { POST as resetPost } from "@/app/api/reset/route";
 import { POST as moodlePost } from "@/app/api/sync/moodle/route";
 import { GET as chatGet, POST as chatPost } from "@/app/api/ai/chat/route";
-import { GET as collabGet, POST as collabPost } from "@/app/api/collaboration/route";
 import { GET as expensesGet, POST as expensesPost } from "@/app/api/expenses/route";
 import { POST as examsPost } from "@/app/api/exams/route";
 import { GET as attendanceGet, POST as attendancePost, PUT as attendancePut, DELETE as attendanceDelete } from "@/app/api/attendance/route";
 import { POST as notesPost, DELETE as notesDelete } from "@/app/api/notes/route";
 import { GET as tasksGet, POST as tasksPost } from "@/app/api/tasks/route";
-import { GET as gmailSyncGet, POST as gmailSyncPost } from "@/app/api/sync/gmail-calendar/route";
+import { GET as deadlinesGet, POST as deadlinesPost } from "@/app/api/sync/deadlines/route";
 import { POST as loginPost } from "@/app/api/auth/login/route";
 import { POST as logoutPost } from "@/app/api/auth/logout/route";
 import { GET as sessionGet } from "@/app/api/auth/session/route";
@@ -238,92 +237,6 @@ describe("POST /api/ai/chat", () => {
   });
 });
 
-describe("/api/collaboration", () => {
-  it("validates schemas, tracks independent board versions, rejects stale writes, and replays mutation receipts", async () => {
-    const initial = (await (
-      await collabGet(new Request("http://localhost/api/collaboration"))
-    ).json()) as {
-      whiteboardVersion: number;
-      pasteboardVersion: number;
-    };
-    expect(initial.whiteboardVersion).toBe(1);
-    expect(initial.pasteboardVersion).toBe(1);
-
-    const badMsg = new Request("http://localhost/api/collaboration", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        action: "send_message",
-        payload: { senderId: "alex", content: 12345 },
-      }),
-    });
-    expect((await collabPost(badMsg)).status).toBe(400);
-
-    const wbPayload = {
-      action: "update_whiteboard",
-      expectedVersion: 1,
-      mutationId: "mut-wb-1",
-      payload: {
-        elements: [{ id: "g1", type: "XOR", x: 100, y: 80, label: "Sum", color: "#8b5cf6" }],
-      },
-      announcement: {
-        senderId: "alex",
-        senderName: "Alex",
-        senderAvatar: "👨‍💻",
-        content: "Pinned XOR gate",
-        pinnedType: "whiteboard",
-        pinnedTitle: "Logic Circuit",
-      },
-    };
-
-    const firstRes = await collabPost(
-      new Request("http://localhost/api/collaboration", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(wbPayload),
-      })
-    );
-    expect(firstRes.status).toBe(200);
-    const firstJson = (await firstRes.json()) as {
-      whiteboardVersion: number;
-      pasteboardVersion: number;
-      committedVersion: number;
-      announcementMessage?: { id: string };
-    };
-    expect(firstJson.whiteboardVersion).toBe(2);
-    expect(firstJson.pasteboardVersion).toBe(1);
-    expect(firstJson.committedVersion).toBe(2);
-    expect(firstJson.announcementMessage?.id).toBeTruthy();
-
-    // Competing stale write with a different mutationId gets 409 without duplicating announcements
-    const conflictRes = await collabPost(
-      new Request("http://localhost/api/collaboration", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...wbPayload, mutationId: "mut-wb-competing" }),
-      })
-    );
-    expect(conflictRes.status).toBe(409);
-
-    // Exact retry with original mutationId replays receipt cleanly
-    const replayRes = await collabPost(
-      new Request("http://localhost/api/collaboration", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(wbPayload),
-      })
-    );
-    expect(replayRes.status).toBe(200);
-    const replayJson = (await replayRes.json()) as { whiteboardVersion: number };
-    expect(replayJson.whiteboardVersion).toBe(2);
-
-    const stateAfter = (await (
-      await collabGet(new Request("http://localhost/api/collaboration"))
-    ).json()) as { messages: unknown[] };
-    expect(stateAfter.messages).toHaveLength(1);
-  });
-});
-
 describe("Audit Security & Reliability Hardening", () => {
   it("blocks cross-origin and non-JSON CSRF mutation requests and enforces prod workspace auth", async () => {
     const crossOriginReq = new Request("http://localhost/api/expenses", {
@@ -380,12 +293,12 @@ describe("Audit Security & Reliability Hardening", () => {
     expect(badExam.status).toBe(400);
 
     // Poison-pill date phrase does not crash scanner with RangeError
-    const poisonSync = await gmailSyncPost(
-      new Request("http://localhost/api/sync/gmail-calendar", {
+    const poisonSync = await deadlinesPost(
+      new Request("http://localhost/api/sync/deadlines", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          newEmail: {
+          newNotice: {
             source: "moodle",
             subject: "Exam schedule",
             snippet: "Final exam in 999999999999 days",
@@ -644,7 +557,7 @@ describe("Shared Collection Locks & Sync Merge Integrity", () => {
     expect(readJSON<Array<{ metadata: { noteId: string } }>>("vectors.json", []).some((v) => v.metadata.noteId === noteData.id)).toBe(false);
   });
 
-  it("preserves Moodle deadlines when Gmail/Calendar rescan runs", async () => {
+  it("preserves Moodle deadlines when manual notice rescan runs", async () => {
     const moodleIcs = [
       "BEGIN:VCALENDAR",
       "VERSION:2.0",
@@ -665,23 +578,23 @@ describe("Shared Collection Locks & Sync Merge Integrity", () => {
     );
     expect(moodleRes.status).toBe(200);
 
-    const emailRes = await gmailSyncPost(
-      new Request("http://localhost/api/sync/gmail-calendar", {
+    const noticeRes = await deadlinesPost(
+      new Request("http://localhost/api/sync/deadlines", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          newEmail: {
-            source: "gmail",
+          newNotice: {
+            source: "notice",
             subject: "CS401 quiz deadline tomorrow",
             snippet: "Please submit before tomorrow evening.",
           },
         }),
       })
     );
-    expect(emailRes.status).toBe(200);
+    expect(noticeRes.status).toBe(200);
 
     const synced = (await (
-      await gmailSyncGet(new Request("http://localhost/api/sync/gmail-calendar"))
+      await deadlinesGet(new Request("http://localhost/api/sync/deadlines"))
     ).json()) as {
       scannedDeadlines: Array<{ emailId: string; extractedTitle: string }>;
     };

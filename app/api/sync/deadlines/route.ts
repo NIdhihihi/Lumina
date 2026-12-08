@@ -11,17 +11,17 @@ import {
 import { guardMutationRequest, guardReadRequest } from "@/lib/security/api-auth";
 
 export const runtime = "nodejs";
-const MAX_EMAILS = 200;
+const MAX_NOTICES = 200;
 
-const newEmailSchema = z.object({
-  source: z.enum(["gmail", "moodle"]).default("moodle"),
-  sender: z.string().trim().min(1).max(200).default("moodle_notifications@university.edu"),
+const newNoticeSchema = z.object({
+  source: z.enum(["notice", "moodle", "university_portal"]).default("notice"),
+  sender: z.string().trim().min(1).max(200).default("Manual Notice"),
   subject: z.string().trim().min(1).max(300),
   snippet: z.string().max(2000).default(""),
 });
 
-const gmailCalendarPostSchema = z.object({
-  newEmail: newEmailSchema.optional(),
+const deadlinesPostSchema = z.object({
+  newNotice: newNoticeSchema.optional(),
 });
 
 export async function GET(request: Request) {
@@ -54,7 +54,7 @@ export async function POST(request: Request) {
 
   try {
     const rawText = await request.text();
-    let parsedBody: z.infer<typeof gmailCalendarPostSchema> = {};
+    let parsedBody: z.infer<typeof deadlinesPostSchema> = {};
     if (rawText.trim()) {
       let jsonBody: unknown;
       try {
@@ -62,9 +62,9 @@ export async function POST(request: Request) {
       } catch {
         return NextResponse.json({ error: "Invalid JSON body." }, { status: 400 });
       }
-      const parsed = gmailCalendarPostSchema.safeParse(jsonBody);
+      const parsed = deadlinesPostSchema.safeParse(jsonBody);
       if (!parsed.success) {
-        return NextResponse.json({ error: "Invalid email scan payload." }, { status: 400 });
+        return NextResponse.json({ error: "Invalid notice scan payload." }, { status: 400 });
       }
       parsedBody = parsed.data;
     }
@@ -77,20 +77,20 @@ export async function POST(request: Request) {
       });
 
       const nextEmails = [...syncData.emails];
-      if (parsedBody.newEmail) {
+      if (parsedBody.newNotice) {
         nextEmails.unshift({
-          id: `mail-${crypto.randomUUID()}`,
-          source: parsedBody.newEmail.source,
-          sender: parsedBody.newEmail.sender,
-          subject: parsedBody.newEmail.subject,
-          snippet: parsedBody.newEmail.snippet,
+          id: `notice-${crypto.randomUUID()}`,
+          source: parsedBody.newNotice.source,
+          sender: parsedBody.newNotice.sender,
+          subject: parsedBody.newNotice.subject,
+          snippet: parsedBody.newNotice.snippet,
           receivedAt: new Date().toISOString(),
         });
       }
 
-      const boundedEmails = nextEmails.slice(0, MAX_EMAILS);
+      const boundedNotices = nextEmails.slice(0, MAX_NOTICES);
       const scannedDeadlines = mergeEmailAndExternalDeadlines(
-        boundedEmails,
+        boundedNotices,
         syncData.scannedDeadlines
       );
       const stressSummary = recomputeStressFromWorkspace(scannedDeadlines);
@@ -98,12 +98,12 @@ export async function POST(request: Request) {
 
       writeJSON(SYNC_FILENAME, {
         lastSynced,
-        emails: boundedEmails,
+        emails: boundedNotices,
         scannedDeadlines,
         stressSummary,
       });
 
-      return { lastSynced, emails: boundedEmails, scannedDeadlines, stressSummary };
+      return { lastSynced, emails: boundedNotices, scannedDeadlines, stressSummary };
     });
 
     return NextResponse.json({ success: true, ...result });

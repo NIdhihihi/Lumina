@@ -1,6 +1,6 @@
 # Lumina — Academic Workspace
 
-Lumina is a Next.js 16 + React 19 local-first student academic workspace with attendance tracking, task Kanban, coursework calendar/stress monitoring, expense tracking, deep focus tracking, an HTTP-synced discussion hub, and an AI study copilot backed by local keyword-hash retrieval (or optional OpenAI/Anthropic/Ollama providers).
+Lumina is a Next.js 16 + React 19 local-first student academic workspace with attendance tracking, task Kanban, coursework calendar/stress monitoring, expense tracking, deep focus tracking, and an AI study copilot backed by local keyword-hash retrieval (or optional OpenAI/Anthropic/Ollama providers).
 
 ## Quick start (Development)
 
@@ -17,7 +17,7 @@ pnpm install
 pnpm dev
 ```
 
-3. Open `/` for the dashboard, `/rag` for the AI copilot, `/hub` for the collaborative workspace, or `/notes` for local notes and PDFs.
+3. Open `/` for the dashboard, `/rag` for the AI copilot, or `/notes` for local notes and PDFs.
 
 ---
 
@@ -76,8 +76,7 @@ pnpm run build
 | Layer | Location | Purpose |
 |---|---|---|
 | Storage & Locks | `server/db.ts`, `server/collection-route.ts`, `data/*.sample.json` | Atomic JSON persistence with per-file promise locking (live `data/*.json` gitignored) |
-| Sync | `server/sync-helper.ts`, `app/api/sync/*` | SSRF-guarded Moodle `.ics` sync, manual email scan, stress heatmap metrics |
-| Collab Hub | `app/api/collaboration/route.ts`, `app/hub/page.tsx` | HTTP-synced chat, pasteboard, and logic-gate whiteboard with optimistic concurrency |
+| Sync | `server/sync-helper.ts`, `app/api/sync/*` | SSRF-guarded Moodle `.ics` sync, manual notice deadline scanner, stress heatmap metrics |
 | Auth & Boundary | `proxy.ts`, `lib/security/session.ts`, `lib/security/api-auth.ts`, `app/login/page.tsx` | Signed HttpOnly session cookies, Bearer/Basic auth, CSRF/Origin checks, rate limiting, SSRF fetch guard |
 | AI & RAG | `lib/ai/provider.ts`, `lib/ai/orchestrator.ts`, `lib/ai/rag/*` | Anthropic/OpenAI/Ollama client, intent routing, pure-JS keyword-hash (or OpenAI/Ollama) retrieval, delimiter guard |
 | Tools & Focus | `lib/ai/tools/*`, `lib/focus/cognitive-debt.ts` | Deterministic 75% attendance/bunk math, task prioritization, focus cognitive-debt decay |
@@ -86,4 +85,4 @@ pnpm run build
 ## Deliberate tradeoffs
 
 - **Keyword-hash retrieval (`EMBEDDING_PROVIDER=local`)**: Uses pure-JS 256-bucket FNV-1a word + character 3/4-gram hashing persisted in `data/vectors.json` for fast zero-download offline retrieval. Switch `EMBEDDING_PROVIDER=openai` (with `EMBEDDING_API_KEY`) or `EMBEDDING_PROVIDER=ollama` for semantic vector embeddings.
-- **JSON files + HTTP polling**: Designed for local and single-container self-hosting via `withFileLock` and atomic temp-file renames, with `whiteboardVersion`/`pasteboardVersion` optimistic concurrency (`409 Conflict` handling) on `/hub`. Migrating to SQLite/Postgres + WebSockets is required for stateless multi-instance or multi-tenant cloud deployments.
+- **Single-node JSON storage**: Designed for local and single-container self-hosting via `withFileLock` and atomic temp-file renames. Migrating to SQLite/Postgres is required for stateless multi-instance or multi-tenant cloud deployments.

@@ -4,7 +4,7 @@ export interface AcademicEmail {
   subject: string;
   snippet: string;
   receivedAt: string;
-  source: "gmail" | "moodle" | "university_portal";
+  source: "notice" | "moodle" | "university_portal";
   isRead?: boolean;
 }
 

@@ -5,7 +5,7 @@ import type { MoodleEvent } from "@/lib/sync/moodle-ical";
 import type { ClassSession, Exam, Task } from "@/lib/types";
 
 export const SYNC_FILENAME = "sync.json";
-export const MOODLE_SENDER = "moodle_notifications@university.edu";
+export const MOODLE_SENDER = "Moodle iCal";
 
 export interface SyncFileState {
   lastSynced: string;

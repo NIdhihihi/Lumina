@@ -12,7 +12,6 @@ import {
   Timer,
   Calendar,
   CheckSquare,
-  MessageSquare,
   Settings,
   LogOut,
 } from "lucide-react";
@@ -23,7 +22,6 @@ import { Button } from "@/components/ui/button";
 
 const items = [
   { icon: LayoutDashboard, label: "Dashboard", href: "/" },
-  { icon: MessageSquare, label: "Discussion Hub", href: "/hub" },
   { icon: BrainCircuit, label: "AI Study", href: "/rag" },
   { icon: NotebookPen, label: "Notes", href: "/notes" },
   { icon: UserCheck, label: "Attendance", href: "/attendance" },
