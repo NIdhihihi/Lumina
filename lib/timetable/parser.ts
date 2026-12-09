@@ -25,25 +25,6 @@ function normalizeTime(timeStr: string): string {
   return `${hours.toString().padStart(2, "0")}:${minutes}`;
 }
 
-export async function extractTextFromImage(
-  file: File,
-  onProgress?: (percent: number) => void
-): Promise<string> {
-  const Tesseract = await import("tesseract.js");
-  const result = await Tesseract.recognize(file, "eng", {
-    workerPath: "/workers/tesseract/worker.min.js",
-    corePath: "/workers/tesseract",
-    langPath: "/workers/tesseract",
-    workerBlobURL: false,
-    logger: (m) => {
-      if (m.status === "recognizing text" && typeof m.progress === "number") {
-        onProgress?.(Math.round(m.progress * 100));
-      }
-    },
-  });
-  return result.data.text;
-}
-
 export async function extractTextFromPDF(file: File): Promise<string> {
   const pages = await extractPdfPages(file);
   return pages.map((page) => page.text).join("\n");

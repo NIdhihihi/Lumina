@@ -1,22 +1,21 @@
 "use client";
 
 import { useState, useMemo } from "react";
-import { Upload, FileText, Image as ImageIcon, Loader2, Check, Trash2, Plus, AlertCircle, Sparkles } from "lucide-react";
+import { Upload, FileText, Loader2, Check, Trash2, Plus, AlertCircle, Calendar } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Progress } from "@/components/ui/progress";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
-import { 
-  extractTextFromImage, 
-  extractTextFromPDF, 
-  parseTimetableText, 
+import {
+  extractTextFromPDF,
+  parseTimetableText,
   extractUniqueSubjects,
-  type ParsedTimetableEntry 
-} from "@/lib/ocr/timetable-parser";
+  type ParsedTimetableEntry,
+} from "@/lib/timetable/parser";
 import { DAY_NAMES } from "@/lib/constants";
 import type { Subject, ClassSession } from "@/lib/types";
 
@@ -33,13 +32,39 @@ const DAYS = [1, 2, 3, 4, 5, 6, 0].map((idx) => ({
 export function TimetableUploadDialog({ existingSubjects, onImportComplete }: TimetableUploadDialogProps) {
   const [open, setOpen] = useState(false);
   const [file, setFile] = useState<File | null>(null);
+  const [rawText, setRawText] = useState("");
   const [isProcessing, setIsProcessing] = useState(false);
-  const [ocrProgress, setOcrProgress] = useState(0);
   const [parsedEntries, setParsedEntries] = useState<ParsedTimetableEntry[]>([]);
   const [syncToAttendance, setSyncToAttendance] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
 
   const detectedSubjects = useMemo(() => extractUniqueSubjects(parsedEntries), [parsedEntries]);
+
+  const applyParsedText = (text: string) => {
+    if (!text.trim()) {
+      toast.error("No schedule text found to parse.");
+      return;
+    }
+
+    const results = parseTimetableText(text);
+    if (results.length === 0) {
+      toast.warning("Could not detect structured schedule times. You can add or edit rows below.");
+      setParsedEntries([
+        {
+          id: `manual-${Date.now()}`,
+          subjectName: "Sample Subject",
+          dayOfWeek: 1,
+          startTime: "09:00",
+          endTime: "10:00",
+          location: "Room 101",
+        },
+      ]);
+    } else {
+      setParsedEntries(results);
+      const uniqueCount = extractUniqueSubjects(results).length;
+      toast.success(`Detected ${results.length} class session(s) across ${uniqueCount} unique subject(s).`);
+    }
+  };
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files[0]) {
@@ -48,47 +73,20 @@ export function TimetableUploadDialog({ existingSubjects, onImportComplete }: Ti
     }
   };
 
-  const handleRunOcr = async () => {
+  const handleParseFile = async () => {
     if (!file) return;
     setIsProcessing(true);
-    setOcrProgress(5);
 
     try {
-      let extractedText = "";
-      if (file.type === "application/pdf" || file.name.endsWith(".pdf")) {
-        setOcrProgress(30);
-        extractedText = await extractTextFromPDF(file);
-        setOcrProgress(100);
-      } else {
-        extractedText = await extractTextFromImage(file, (p) => setOcrProgress(p));
-      }
+      const extractedText =
+        file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf")
+          ? await extractTextFromPDF(file)
+          : await file.text();
 
-      if (!extractedText.trim()) {
-        toast.error("Could not extract any text from the document. Please try a clearer image.");
-        setIsProcessing(false);
-        return;
-      }
-
-      const results = parseTimetableText(extractedText);
-      if (results.length === 0) {
-        toast.warning("Extracted text, but could not detect structured schedule times. You can add entries manually below.");
-        setParsedEntries([
-          {
-            id: `manual-${Date.now()}`,
-            subjectName: "Sample Subject",
-            dayOfWeek: 1,
-            startTime: "09:00",
-            endTime: "10:00",
-            location: "Room 101",
-          },
-        ]);
-      } else {
-        setParsedEntries(results);
-        const uniqueCount = extractUniqueSubjects(results).length;
-        toast.success(`OCR detected ${results.length} class session(s) across ${uniqueCount} unique subject(s)!`);
-      }
+      setRawText(extractedText);
+      applyParsedText(extractedText);
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : "Failed to run OCR";
+      const msg = err instanceof Error ? err.message : "Failed to extract schedule text";
       toast.error(msg);
     } finally {
       setIsProcessing(false);
@@ -226,6 +224,7 @@ export function TimetableUploadDialog({ existingSubjects, onImportComplete }: Ti
         toast.success(msg);
         setOpen(false);
         setFile(null);
+        setRawText("");
         setParsedEntries([]);
         onImportComplete();
       } else {
@@ -242,33 +241,48 @@ export function TimetableUploadDialog({ existingSubjects, onImportComplete }: Ti
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
         <Button variant="outline">
-          <Upload className="w-4 h-4 mr-2" /> Upload Timetable (OCR)
+          <Upload className="w-4 h-4 mr-2" /> Import Timetable
         </Button>
       </DialogTrigger>
       <DialogContent className="max-w-2xl max-h-[85vh] flex flex-col">
         <DialogHeader>
-          <DialogTitle>Timetable Parser (On-Device OCR)</DialogTitle>
+          <DialogTitle>Import Timetable</DialogTitle>
           <DialogDescription className="text-xs">
-            Extract weekly class slots from an image or PDF schedule locally in your browser.
+            Paste schedule text directly or extract embedded text from a digital PDF / .txt schedule locally.
           </DialogDescription>
         </DialogHeader>
 
         <div className="space-y-4 py-2 overflow-y-auto flex-1 pr-1">
-          <div className="border-2 border-dashed rounded-lg p-6 text-center space-y-3 bg-accent/20">
-            <div className="flex justify-center gap-2 text-muted-foreground">
-              <ImageIcon className="w-8 h-8" />
-              <FileText className="w-8 h-8" />
+          <div className="space-y-2">
+            <Textarea
+              aria-label="Paste timetable schedule text"
+              placeholder={"MONDAY\n09:00 - 10:00 Data Structures CS201 Room 204\n11:00 AM - 12:00 PM Operating Systems CS302 Lab 1"}
+              value={rawText}
+              onChange={(e) => setRawText(e.target.value)}
+              rows={4}
+              className="text-xs font-mono"
+            />
+            <div className="flex justify-end">
+              <Button size="sm" variant="secondary" onClick={() => applyParsedText(rawText)} disabled={!rawText.trim()}>
+                Parse Pasted Text
+              </Button>
+            </div>
+          </div>
+
+          <div className="border-2 border-dashed rounded-lg p-5 text-center space-y-2.5 bg-accent/20">
+            <div className="flex justify-center text-muted-foreground">
+              <FileText className="w-7 h-7" />
             </div>
             <div>
-              <p className="text-sm font-medium">Upload your timetable image or PDF</p>
-              <p className="text-xs text-muted-foreground">Lumina runs on-device OCR without sending your files anywhere</p>
+              <p className="text-sm font-medium">Or upload a text-based PDF / .txt schedule</p>
+              <p className="text-xs text-muted-foreground">Parsed locally in your browser without sending files anywhere</p>
             </div>
             <input
               id="timetable-file"
               name="timetableFile"
-              aria-label="Upload timetable image or PDF"
+              aria-label="Upload timetable PDF or text file"
               type="file"
-              accept="image/*,application/pdf"
+              accept=".pdf,.txt,application/pdf,text/plain"
               onChange={handleFileChange}
               className="text-xs file:mr-4 file:py-1.5 file:px-3 file:rounded-md file:border-0 file:text-xs file:font-semibold file:bg-primary file:text-primary-foreground hover:file:opacity-90"
             />
@@ -277,28 +291,18 @@ export function TimetableUploadDialog({ existingSubjects, onImportComplete }: Ti
           {file && !parsedEntries.length && (
             <div className="flex items-center justify-between p-3 rounded-lg border bg-card">
               <span className="text-sm font-medium truncate max-w-[280px]">{file.name}</span>
-              <Button size="sm" onClick={handleRunOcr} disabled={isProcessing}>
+              <Button size="sm" onClick={handleParseFile} disabled={isProcessing}>
                 {isProcessing ? (
                   <>
                     <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                    Recognizing ({ocrProgress}%)
+                    Extracting...
                   </>
                 ) : (
                   <>
-                    <Upload className="w-4 h-4 mr-2" /> Start OCR Parse
+                    <Upload className="w-4 h-4 mr-2" /> Extract & Parse
                   </>
                 )}
               </Button>
-            </div>
-          )}
-
-          {isProcessing && (
-            <div className="space-y-1">
-              <div className="flex justify-between text-xs text-muted-foreground">
-                <span>Scanning document structure and time slots...</span>
-                <span>{ocrProgress}%</span>
-              </div>
-              <Progress value={ocrProgress} className="h-2" />
             </div>
           )}
 
@@ -318,7 +322,7 @@ export function TimetableUploadDialog({ existingSubjects, onImportComplete }: Ti
                       htmlFor="sync-attendance" 
                       className="text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
                     >
-                      <Sparkles className="w-3.5 h-3.5 text-primary" />
+                      <Calendar className="w-3.5 h-3.5 text-primary" />
                       Auto-sync detected subjects into 75% Attendance Tracker
                     </label>
                     <p className="text-[11px] text-muted-foreground">

@@ -80,7 +80,7 @@ pnpm run build
 | Auth & Boundary | `proxy.ts`, `lib/security/session.ts`, `lib/security/api-auth.ts`, `app/login/page.tsx` | Signed HttpOnly session cookies, Bearer/Basic auth, CSRF/Origin checks, rate limiting, SSRF fetch guard |
 | AI & RAG | `lib/ai/provider.ts`, `lib/ai/orchestrator.ts`, `lib/ai/rag/*` | Anthropic/OpenAI/Ollama client, intent routing, pure-JS keyword-hash (or OpenAI/Ollama) retrieval, delimiter guard |
 | Tools & Focus | `lib/ai/tools/*`, `lib/focus/cognitive-debt.ts` | Deterministic 75% attendance/bunk math, task prioritization, focus cognitive-debt decay |
-| Offline Workers | `public/workers/` | Bundled `pdf.worker.min.mjs` & Tesseract.js assets (zero runtime CDN fetches) |
+| Offline Workers | `public/workers/` | Bundled `pdf.worker.min.mjs` for client-side PDF text extraction (zero runtime CDN fetches) |
 
 ## Deliberate tradeoffs
 

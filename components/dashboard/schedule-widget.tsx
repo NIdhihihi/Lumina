@@ -105,7 +105,7 @@ export function ScheduleWidget({ className }: { className?: string }) {
             <Sparkles className="w-8 h-8 text-green-500" />
             <p className="text-sm font-semibold">No classes scheduled for today!</p>
             <p className="text-xs text-muted-foreground max-w-xs">
-              Enjoy your Cooling Day or upload your schedule via on-device OCR on the Attendance page.
+              Enjoy your Cooling Day or import your schedule on the Attendance page.
             </p>
             <Link href="/attendance">
               <Button size="sm" variant="outline" className="mt-2 text-xs">

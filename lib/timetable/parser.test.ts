@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { parseTimetableText, extractUniqueSubjects } from "./timetable-parser";
+import { parseTimetableText, extractUniqueSubjects } from "./parser";
 
-describe("timetable OCR parser", () => {
+describe("timetable text parser", () => {
   it("parses day headers and time slots correctly", () => {
     const rawSample = `
 MONDAY
@@ -59,7 +59,7 @@ TUESDAY
 
     const subjects = extractUniqueSubjects(entries);
     expect(subjects.length).toBe(3);
-    
+
     const compiler = subjects.find((s) => s.name.includes("Compiler Design"));
     expect(compiler).toBeDefined();
     expect(compiler?.code).toBe("CS501");
